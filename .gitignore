@@ -1,4 +1,17 @@
-backend/data/processed/
-backend/data/raw/
+# Virtual environment — never tracked, recreated via pyproject.toml
+backend/.venv/
+
+# Data — folder structure preserved, contents (including ISLES-2022) ignored
+backend/data/raw/*
+!backend/data/raw/.gitkeep
+
+backend/data/processed/*
+!backend/data/processed/.gitkeep
+
+# Outputs — folder structure preserved, generated content ignored
+backend/outputs/*
+!backend/outputs/.gitkeep
+
+# Python cache
 **/__pycache__/
 *.pyc
