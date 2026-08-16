@@ -1,0 +1,36 @@
+{
+  "gradcam_target_layer": "conv_blocks[-1].attention_gate (post-attention-gate features)",
+  "binarization_method": "per-image top-N% percentile",
+  "threshold_selected_on": "validation",
+  "threshold_selection_objective": "size-balanced (equal-weight average of small-lesion and large-lesion mean Dice)",
+  "selected_top_percent": 1.1,
+  "validation_small_lesion_mean_dice_at_selected_threshold": 0.0501083001087989,
+  "validation_large_lesion_mean_dice_at_selected_threshold": 0.2307416755114171,
+  "validation_balanced_mean_dice_at_selected_threshold": 0.140424987810108,
+  "n_lesion_present_test_slices": 444,
+  "n_test_subjects": 25,
+  "small_lesion_max_pixels": 50,
+  "test_results": {
+    "overall": {
+      "n": 444,
+      "mean": 0.16452299905397869,
+      "std": 0.15881385127820757,
+      "min": 0.0,
+      "max": 0.7260869565217392
+    },
+    "small_lesion_slices": {
+      "n": 142,
+      "mean": 0.05279371605883428,
+      "std": 0.04468118950530425,
+      "min": 0.0,
+      "max": 0.16
+    },
+    "large_lesion_slices": {
+      "n": 302,
+      "mean": 0.2170579599324903,
+      "std": 0.16586979974481814,
+      "min": 0.0,
+      "max": 0.7260869565217392
+    }
+  }
+}

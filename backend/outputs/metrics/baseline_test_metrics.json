@@ -1,0 +1,30 @@
+{
+  "model": "baseline",
+  "n_test_slices": 1464,
+  "default_threshold_metrics": {
+    "threshold": 0.5,
+    "accuracy": 0.7397540983606558,
+    "precision": 0.5582255083179297,
+    "sensitivity": 0.6801801801801802,
+    "specificity": 0.765686274509804,
+    "f1_score": 0.6131979695431472,
+    "roc_auc": 0.8138513513513513,
+    "tn": 781,
+    "fp": 239,
+    "fn": 142,
+    "tp": 302
+  },
+  "f1_optimized_threshold_metrics": {
+    "threshold": 0.52,
+    "accuracy": 0.7431693989071039,
+    "precision": 0.5653846153846154,
+    "sensitivity": 0.6621621621621622,
+    "specificity": 0.7784313725490196,
+    "f1_score": 0.6099585062240664,
+    "roc_auc": 0.8138513513513513,
+    "tn": 794,
+    "fp": 226,
+    "fn": 150,
+    "tp": 294
+  }
+}

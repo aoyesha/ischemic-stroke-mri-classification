@@ -1,0 +1,4 @@
+backend/data/processed/
+backend/data/raw/
+**/__pycache__/
+*.pyc
