@@ -1,0 +1,72 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/inter';
+@import '@fontsource/jetbrains-mono';
+
+/*
+ * Design tokens ported from DESIGN.md ("Clinical Intelligence System").
+ *
+ * DESIGN.md's frontmatter `rounded` scale (sm/DEFAULT/md/lg/xl) and its prose
+ * "Shapes" section (which calls 8px "rounded-md" and 12px "rounded-lg") don't
+ * agree with each other. The frontmatter scale below is treated as the
+ * source of truth; when building components, "8px standard" from the prose
+ * means the bare `rounded` utility here, and "12px large container" means
+ * `rounded-md`, not `-lg`.
+ */
+@theme {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  /* Core brand colors, named per DESIGN.md's prose (Brand & Style / Colors). */
+  --color-navy: #0f172a;
+  --color-navy-tint: #1e293b;
+  --color-medical-blue: #3b82f6;
+  --color-teal: #14b8a6;
+
+  --color-app-bg: #f8fafc;
+  --color-surface: #ffffff;
+  --color-stroke: #e2e8f0;
+  --color-table-header: #f1f5f9;
+  --color-row-hover: #f8fafc;
+
+  /* Material-3-style token set from DESIGN.md's frontmatter, for finer-grained cases. */
+  --color-on-surface: #191c1e;
+  --color-on-surface-variant: #45464d;
+  --color-outline: #76777d;
+  --color-outline-variant: #c6c6cd;
+
+  --color-primary: #000000;
+  --color-on-primary: #ffffff;
+  --color-primary-container: #131b2e;
+  --color-on-primary-container: #7c839b;
+
+  --color-secondary: #0058be;
+  --color-on-secondary: #ffffff;
+  --color-secondary-container: #2170e4;
+
+  --color-tertiary-container: #00201c;
+  --color-on-tertiary-container: #009485;
+
+  --color-error: #ba1a1a;
+  --color-on-error: #ffffff;
+  --color-error-container: #ffdad6;
+  --color-on-error-container: #93000a;
+
+  --radius-sm: 0.25rem;
+  --radius-DEFAULT: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.5rem;
+
+  --spacing-gutter: 16px;
+  --spacing-stack-sm: 8px;
+  --spacing-stack-md: 16px;
+  --spacing-stack-lg: 32px;
+  --spacing-container-padding: 24px;
+}
+
+body {
+  margin: 0;
+  background: var(--color-app-bg);
+  color: var(--color-on-surface);
+  font-family: var(--font-sans);
+}
