@@ -35,7 +35,7 @@ def min_max_normalize(slice_2d: np.ndarray, out_range: tuple[float, float] = (0.
     lo, hi = out_range
     s_min, s_max = float(slice_2d.min()), float(slice_2d.max())
     if s_max - s_min <1e-8:
-        return np.full_lik(slice_2d, lo,dtype=np.float32)
+        return np.full_like(slice_2d, lo, dtype=np.float32)
     normalized = (slice_2d - s_min) / (s_max - s_min)
     return (normalized * (hi-lo) + lo).astype(np.float32)
 
