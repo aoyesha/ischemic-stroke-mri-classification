@@ -51,6 +51,19 @@ def load_checkpoint(model_name: str):
     return model
 
 
+def get_checkpoint_metadata(model_name: str) -> dict:
+    """Read a checkpoint's saved epoch/val_loss without building the model
+    (used by the API to surface real checkpoint provenance instead of the
+    frontend mockup's fabricated model-version fields).
+    """
+
+    assert model_name in ("baseline", "attention"), model_name
+
+    checkpoint_path = CHECKPOINT_DIR / f"{model_name}_best.pt"
+    checkpoint = torch.load(checkpoint_path, map_location=DEVICE)
+    return {"epoch": checkpoint["epoch"], "val_loss": checkpoint["val_loss"]}
+
+
 def evaluate_model(model_name: str) -> dict:
     ensure_directories()
 
@@ -85,6 +98,28 @@ def evaluate_model(model_name: str) -> dict:
     with open(results_path, "w") as f:
         json.dump(results, f, indent=2)
 
+    # Per-slice predictions, for the frontend's Predictions Details page
+    # (case ID, slice index, probability, predicted label at both
+    # thresholds, ground truth) -- get_predictions() above only returns
+    # flat label/prob arrays, so pair them back up with the dataset's
+    # parallel subject_id/slice_index arrays (same order, since the test
+    # DataLoader is built with shuffle=False).
+    default_threshold = CONFIG.threshold.default_threshold
+    predictions = [
+        {
+            "case_id": str(test_ds.subject_ids[i]),
+            "slice_index": int(test_ds.slice_indices[i]),
+            "probability": float(test_probs[i]),
+            "ground_truth": int(test_labels[i]),
+            "predicted_label_default": int(test_probs[i] >= default_threshold),
+            "predicted_label_f1_optimized": int(test_probs[i] >= best_threshold),
+        }
+        for i in range(len(test_labels))
+    ]
+    predictions_path = METRICS_DIR / f"{model_name}_test_predictions.json"
+    with open(predictions_path, "w") as f:
+        json.dump({"model": model_name, "f1_optimized_threshold": best_threshold, "predictions": predictions}, f)
+
     print(f"\n[{model_name}] TEST SET RESULTS (n={len(test_labels)} slices)")
     print(f"  @ default threshold 0.5:")
     for k, v in default_metrics.items():
@@ -93,6 +128,7 @@ def evaluate_model(model_name: str) -> dict:
     for k, v in optimized_metrics.items():
         print(f"    {k}: {v}")
     print(f"  Saved to: {results_path}")
+    print(f"  Per-slice predictions saved to: {predictions_path}")
 
     return results
 
