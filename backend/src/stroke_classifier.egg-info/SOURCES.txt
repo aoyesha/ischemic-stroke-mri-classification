@@ -1,8 +1,0 @@
-README.md
-pyproject.toml
-src/stroke_classifier/__init__.py
-src/stroke_classifier/config.py
-src/stroke_classifier.egg-info/PKG-INFO
-src/stroke_classifier.egg-info/SOURCES.txt
-src/stroke_classifier.egg-info/dependency_links.txt
-src/stroke_classifier.egg-info/top_level.txt
