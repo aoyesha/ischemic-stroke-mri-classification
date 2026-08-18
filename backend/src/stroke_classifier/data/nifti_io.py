@@ -7,7 +7,7 @@ import numpy as np
 
 
 def load_volume(path: Path) -> np.ndarray:
-    """Load a .nii.gz volume and return it as a float32 NumPy array (H, W, D)."""
+    """Load a .nii volume and return it as a float32 NumPy array (H, W, D)."""
 
     if not path.exists():
         raise FileNotFoundError(f"NIfTI volume not found: {path}")

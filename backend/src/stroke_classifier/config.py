@@ -56,10 +56,10 @@ class DatasetConfig:
     available_modalities: tuple = ("dwi", "adc", "flair")  # present in raw data, only dwi is used
 
     # BIDS filename suffixes as laid out on disk, e.g.
-    #   sub-strokecase0022/ses-0001/dwi/sub-strokecase0022_ses-0001_dwi.nii.gz
-    #   sub-strokecase0022/ses-0001/dwi/sub-strokecase0022_ses-0001_adc.nii.gz
-    #   sub-strokecase0022/ses-0001/anat/sub-strokecase0022_ses-0001_FLAIR.nii.gz
-    #   derivatives/sub-strokecase0022/ses-0001/sub-strokecase0022_ses-0001_msk.nii.gz
+    #   sub-strokecase0022/ses-0001/dwi/sub-strokecase0022_ses-0001_dwi.nii
+    #   sub-strokecase0022/ses-0001/dwi/sub-strokecase0022_ses-0001_adc.nii
+    #   sub-strokecase0022/ses-0001/anat/sub-strokecase0022_ses-0001_FLAIR.nii
+    #   derivatives/sub-strokecase0022/ses-0001/sub-strokecase0022_ses-0001_msk.nii
     dwi_suffix: str = "dwi"
     adc_suffix: str = "adc"
     flair_suffix: str = "FLAIR"

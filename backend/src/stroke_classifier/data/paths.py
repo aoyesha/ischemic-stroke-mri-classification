@@ -38,10 +38,10 @@ def _case_paths(root: Path, subject_id: str, session: str) -> SubjectCase:
     return SubjectCase(
         subject_id=subject_id,
         session=session,
-        dwi_path=subj_dir / "dwi" / f"{stem}_{cfg.dwi_suffix}.nii.gz",
-        adc_path=subj_dir / "dwi" / f"{stem}_{cfg.adc_suffix}.nii.gz",
-        flair_path=subj_dir / "anat" / f"{stem}_{cfg.flair_suffix}.nii.gz",
-        mask_path=deriv_dir / f"{stem}_{cfg.mask_suffix}.nii.gz",
+        dwi_path=subj_dir / "dwi" / f"{stem}_{cfg.dwi_suffix}.nii",
+        adc_path=subj_dir / "dwi" / f"{stem}_{cfg.adc_suffix}.nii",
+        flair_path=subj_dir / "anat" / f"{stem}_{cfg.flair_suffix}.nii",
+        mask_path=deriv_dir / f"{stem}_{cfg.mask_suffix}.nii",
     )
 
 
