@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import type { ChangeEvent } from 'react'
 
 type ThresholdMode = 'default' | 'f1'
@@ -13,6 +14,11 @@ type ThresholdSliderProps = {
   label?: string
 }
 
+const modes: { mode: ThresholdMode; label: string }[] = [
+  { mode: 'default', label: 'Default' },
+  { mode: 'f1', label: 'F1-Optimized' },
+]
+
 export function ThresholdSlider({
   value,
   onChange,
@@ -23,6 +29,8 @@ export function ThresholdSlider({
   step = 0.01,
   label = 'Decision threshold',
 }: ThresholdSliderProps) {
+  const sliderId = useId()
+
   function handleChange(event: ChangeEvent<HTMLInputElement>) {
     onChange(Number(event.target.value))
   }
@@ -31,7 +39,7 @@ export function ThresholdSlider({
     <div className="space-y-stack-md">
       <div className="flex items-center justify-between gap-stack-md">
         <label
-          htmlFor="threshold-slider"
+          htmlFor={sliderId}
           className="text-sm font-medium text-on-surface"
         >
           {label}
@@ -43,7 +51,7 @@ export function ThresholdSlider({
       </div>
 
       <input
-        id="threshold-slider"
+        id={sliderId}
         type="range"
         min={min}
         max={max}
@@ -54,29 +62,20 @@ export function ThresholdSlider({
       />
 
       <div className="inline-flex rounded border border-stroke bg-table-header p-1">
-        <button
-          type="button"
-          onClick={() => onModeChange('default')}
-          className={`rounded px-3 py-2 text-sm font-medium ${
-            mode === 'default'
-              ? 'bg-surface text-on-surface shadow-sm'
-              : 'text-on-surface-variant'
-          }`}
-        >
-          Default
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onModeChange('f1')}
-          className={`rounded px-3 py-2 text-sm font-medium ${
-            mode === 'f1'
-              ? 'bg-surface text-on-surface shadow-sm'
-              : 'text-on-surface-variant'
-          }`}
-        >
-          F1-Optimized
-        </button>
+        {modes.map(({ mode: optionMode, label: optionLabel }) => (
+          <button
+            key={optionMode}
+            type="button"
+            onClick={() => onModeChange(optionMode)}
+            className={`rounded px-3 py-2 text-sm font-medium ${
+              mode === optionMode
+                ? 'bg-surface text-on-surface shadow-sm'
+                : 'text-on-surface-variant'
+            }`}
+          >
+            {optionLabel}
+          </button>
+        ))}
       </div>
     </div>
   )

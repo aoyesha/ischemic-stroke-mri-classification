@@ -13,7 +13,7 @@ export function ImageViewer({
 }: ImageViewerProps) {
   return (
     <div
-      className={`relative overflow-hidden rounded bg-navy ${className}`}
+      className={`relative min-h-80 overflow-hidden rounded bg-navy ${className}`}
       {...props}
     >
       {toolbar && (
@@ -22,7 +22,7 @@ export function ImageViewer({
         </div>
       )}
 
-      <div className="flex min-h-full items-center justify-center p-container-padding">
+      <div className="flex min-h-80 items-center justify-center p-container-padding">
         {children}
       </div>
     </div>
