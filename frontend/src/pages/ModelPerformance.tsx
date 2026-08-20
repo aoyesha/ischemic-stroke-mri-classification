@@ -1,3 +1,13 @@
+import {
+  CartesianGrid,
+  Line,
+  LineChart,
+  ReferenceLine,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts'
 import { Card } from '../components/ui/Card'
 import { Badge } from '../components/ui/Badge'
 import {
@@ -24,6 +34,28 @@ type RocCurveProps = {
   attention?: RocPoint[]
 }
 
+function RocTooltip({
+  active,
+  payload,
+}: {
+  active?: boolean
+  payload?: { name?: string; value?: number }[]
+}) {
+  if (!active || !payload || payload.length === 0) {
+    return null
+  }
+
+  return (
+    <div className="rounded border border-stroke bg-surface p-stack-sm text-xs shadow-sm">
+      {payload.map((entry) => (
+        <p key={entry.name} className="text-on-surface-variant">
+          {entry.name}: TPR {entry.value?.toFixed(3)}
+        </p>
+      ))}
+    </div>
+  )
+}
+
 function RocCurve({ baseline, attention }: RocCurveProps) {
   const hasBaseline = Boolean(baseline && baseline.length > 0)
   const hasAttention = Boolean(attention && attention.length > 0)
@@ -37,82 +69,92 @@ function RocCurve({ baseline, attention }: RocCurveProps) {
           </p>
 
           <p className="mt-stack-sm text-sm text-on-surface-variant">
-            The metrics API currently provides ROC-AUC values but does not
-            expose FPR/TPR points for plotting.
+            The metrics API did not return FPR/TPR points for these models.
           </p>
         </div>
       </div>
     )
   }
 
-  const width = 500
-  const height = 280
-  const padding = 32
-  const plotWidth = width - padding * 2
-  const plotHeight = height - padding * 2
-
-  function pointsToPath(points: RocPoint[]) {
-    return points
-      .map((point, index) => {
-        const x = padding + point.fpr * plotWidth
-        const y = height - padding - point.tpr * plotHeight
-
-        return `${index === 0 ? 'M' : 'L'} ${x} ${y}`
-      })
-      .join(' ')
-  }
-
   return (
-    <div className="overflow-x-auto">
-      <svg
-        viewBox={`0 0 ${width} ${height}`}
-        className="w-full"
-        role="img"
-        aria-label="ROC curve comparing baseline and attention models"
-      >
-        <line
-          x1={padding}
-          y1={height - padding}
-          x2={width - padding}
-          y2={padding}
-          className="stroke-outline-variant"
-          strokeDasharray="6 6"
-        />
+    <div>
+      <div className="h-64 w-full" role="img" aria-label="ROC curve comparing baseline and attention models">
+        <ResponsiveContainer width="100%" height="100%">
+          <LineChart margin={{ top: 8, right: 16, bottom: 8, left: 0 }}>
+            <CartesianGrid
+              strokeDasharray="3 3"
+              stroke="var(--color-outline-variant)"
+            />
 
-        <line
-          x1={padding}
-          y1={padding}
-          x2={padding}
-          y2={height - padding}
-          className="stroke-outline"
-        />
+            <XAxis
+              type="number"
+              dataKey="fpr"
+              domain={[0, 1]}
+              tickFormatter={(value: number) => value.toFixed(1)}
+              stroke="var(--color-outline)"
+              fontSize={12}
+              label={{
+                value: 'False Positive Rate',
+                position: 'insideBottom',
+                offset: -4,
+                fontSize: 12,
+                fill: 'var(--color-on-surface-variant)',
+              }}
+            />
 
-        <line
-          x1={padding}
-          y1={height - padding}
-          x2={width - padding}
-          y2={height - padding}
-          className="stroke-outline"
-        />
+            <YAxis
+              type="number"
+              dataKey="tpr"
+              domain={[0, 1]}
+              tickFormatter={(value: number) => value.toFixed(1)}
+              stroke="var(--color-outline)"
+              fontSize={12}
+              label={{
+                value: 'True Positive Rate',
+                angle: -90,
+                position: 'insideLeft',
+                fontSize: 12,
+                fill: 'var(--color-on-surface-variant)',
+              }}
+            />
 
-        {hasBaseline && baseline && (
-          <path
-            d={pointsToPath(baseline)}
-            fill="none"
-            className="stroke-outline"
-            strokeWidth="3"
-          />
-        )}
+            <Tooltip content={<RocTooltip />} />
 
-        {hasAttention && attention && (
-          <path
-            d={pointsToPath(attention)}
-            fill="none"
-            className="stroke-medical-blue"
-            strokeWidth="3"
-          />
-        )}
-      </svg>
+            <ReferenceLine
+              segment={[
+                { x: 0, y: 0 },
+                { x: 1, y: 1 },
+              ]}
+              stroke="var(--color-outline-variant)"
+              strokeDasharray="6 6"
+            />
+
+            {hasBaseline && (
+              <Line
+                name="Baseline CNN"
+                data={baseline}
+                dataKey="tpr"
+                stroke="var(--color-outline)"
+                strokeWidth={2}
+                dot={false}
+                isAnimationActive={false}
+              />
+            )}
+
+            {hasAttention && (
+              <Line
+                name="Attention-Gated CNN"
+                data={attention}
+                dataKey="tpr"
+                stroke="var(--color-medical-blue)"
+                strokeWidth={2}
+                dot={false}
+                isAnimationActive={false}
+              />
+            )}
+          </LineChart>
+        </ResponsiveContainer>
+      </div>
 
       <div className="mt-stack-md flex flex-wrap gap-stack-md text-sm">
         {hasBaseline && (
