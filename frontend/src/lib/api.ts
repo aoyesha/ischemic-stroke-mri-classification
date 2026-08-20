@@ -54,6 +54,11 @@ export interface GradCamResponse {
   heatmap_mask_outline_png: string
 }
 
+export interface RocPoint {
+  fpr: number
+  tpr: number
+}
+
 export interface ThresholdMetrics {
   threshold: number
   accuracy: number
@@ -62,6 +67,7 @@ export interface ThresholdMetrics {
   specificity: number
   f1_score: number
   roc_auc: number
+  roc_curve?: RocPoint[]
   tn: number
   fp: number
   fn: number

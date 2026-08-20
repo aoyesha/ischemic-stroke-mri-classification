@@ -1,4 +1,3 @@
-import { useQuery } from '@tanstack/react-query'
 import { Card } from '../components/ui/Card'
 import { Badge } from '../components/ui/Badge'
 import {
@@ -9,59 +8,8 @@ import {
   TableHeader,
   TableRow,
 } from '../components/ui/Table'
-
-type RocPoint = {
-  fpr: number
-  tpr: number
-}
-
-type Metrics = {
-  threshold: number
-  accuracy: number
-  precision: number
-  sensitivity: number
-  specificity: number
-  f1_score: number
-  roc_auc: number
-  roc_curve?: RocPoint[]
-  tn: number
-  fp: number
-  fn: number
-  tp: number
-}
-
-type MetricsResponse = {
-  model?: string
-  n_test_slices?: number
-  default_threshold_metrics?: Metrics
-  f1_optimized_threshold_metrics?: Metrics
-} & Partial<Metrics>
-
-async function fetchMetrics(model: 'baseline' | 'attention') {
-  const url = new URL(`/api/metrics/${model}`, window.location.origin)
-
-  const response = await fetch(url.toString(), {
-    headers: {
-      Accept: 'application/json',
-    },
-  })
-
-  if (!response.ok) {
-    throw new Error(
-      `Failed to load ${model} metrics (${response.status})`,
-    )
-  }
-
-  return (await response.json()) as MetricsResponse
-}
-
-function getDefaultMetrics(data: MetricsResponse): Metrics {
-  if (data.default_threshold_metrics) {
-    return data.default_threshold_metrics
-  }
-
-  return data as Metrics
-}
+import { useMetrics } from '../hooks'
+import type { RocPoint } from '../lib/api'
 
 function formatPercent(value: number) {
   return `${(value * 100).toFixed(1)}%`
@@ -184,15 +132,8 @@ function RocCurve({ baseline, attention }: RocCurveProps) {
 }
 
 export function ModelPerformance() {
-  const baselineQuery = useQuery({
-    queryKey: ['metrics', 'baseline'],
-    queryFn: () => fetchMetrics('baseline'),
-  })
-
-  const attentionQuery = useQuery({
-    queryKey: ['metrics', 'attention'],
-    queryFn: () => fetchMetrics('attention'),
-  })
+  const baselineQuery = useMetrics('baseline')
+  const attentionQuery = useMetrics('attention')
 
   const isLoading =
     baselineQuery.isLoading || attentionQuery.isLoading
@@ -236,8 +177,8 @@ export function ModelPerformance() {
     )
   }
 
-  const baseline = getDefaultMetrics(baselineQuery.data)
-  const attention = getDefaultMetrics(attentionQuery.data)
+  const baseline = baselineQuery.data.default_threshold_metrics
+  const attention = attentionQuery.data.default_threshold_metrics
 
   const metricRows = [
     {
