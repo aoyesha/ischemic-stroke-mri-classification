@@ -23,6 +23,7 @@ import {
 import { ThresholdSlider } from '../components/ui/ThresholdSlider'
 import type { ThresholdMode } from '../components/ui/ThresholdSlider'
 import { useAllPredictions, useMetrics } from '../hooks'
+import { usePreferredModel } from '../hooks/usePreferredModel'
 import type { PredictionRecord } from '../lib/api'
 
 type PredictedFilter = 'all' | 'present' | 'absent'
@@ -34,7 +35,10 @@ type DistributionPoint = {
   present: number
 }
 
-const MODEL = 'attention' as const
+const MODEL_LABELS = {
+  attention: 'Attention-Gated 2D CNN',
+  baseline: 'Baseline 2D CNN',
+} as const
 
 const DEFAULT_THRESHOLD = 0.5
 const TABLE_PAGE_SIZE = 5
@@ -210,6 +214,8 @@ const selectClassName =
   'h-8 rounded border border-stroke bg-surface px-2.5 text-xs font-medium text-on-surface-variant outline-none transition hover:bg-app-bg focus:border-medical-blue'
 
 export function Predictions() {
+  const [model] = usePreferredModel()
+
   const [threshold, setThreshold] = useState(DEFAULT_THRESHOLD)
   const [thresholdMode, setThresholdMode] =
     useState<ThresholdMode>('default')
@@ -224,8 +230,8 @@ export function Predictions() {
 
   const [page, setPage] = useState(1)
 
-  const predictionsQuery = useAllPredictions(MODEL)
-  const metricsQuery = useMetrics(MODEL)
+  const predictionsQuery = useAllPredictions(model)
+  const metricsQuery = useMetrics(model)
 
   const records = useMemo(
     () => predictionsQuery.data?.items ?? [],
@@ -416,12 +422,17 @@ export function Predictions() {
           Threshold Analysis
         </p>
 
-        <h1 className="mt-stack-sm text-3xl font-semibold text-on-surface">
-          Predictions Details
-        </h1>
+        <div className="mt-stack-sm flex flex-wrap items-center gap-stack-sm">
+          <h1 className="text-3xl font-semibold text-on-surface">
+            Predictions Details
+          </h1>
+
+          <Badge variant="info">{MODEL_LABELS[model]}</Badge>
+        </div>
 
         <p className="mt-stack-sm text-on-surface-variant">
-          Detailed slice-level analysis and threshold configuration.
+          Detailed slice-level analysis and threshold configuration. Change the active
+          classifier on the Settings page.
         </p>
       </div>
 
@@ -786,7 +797,7 @@ export function Predictions() {
                         <a
                           href={`/mri-analysis?subject_id=${encodeURIComponent(
                             record.case_id,
-                          )}&slice_index=${record.slice_index}&model=${MODEL}`}
+                          )}&slice_index=${record.slice_index}&model=${model}`}
                           title="Open slice analysis"
                           aria-label={`Open ${record.case_id} slice ${record.slice_index}`}
                           className="inline-flex h-7 w-7 items-center justify-center rounded text-medical-blue transition hover:bg-table-header"
