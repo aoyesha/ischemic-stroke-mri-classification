@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useGradCam } from '../hooks/useGradCam'
 import { useSubjects } from '../hooks/useSubjects'
 import { useSubjectSlices } from '../hooks/useSubjectSlices'
+import { usePreferredModel } from '../hooks/usePreferredModel'
 import type { ModelName, SliceSummary, Subject } from '../lib/api'
 
 const IMAGE_DATA_PREFIX = 'data:image/png;base64,'
@@ -55,7 +56,7 @@ function ImagePanel({ title, alt, image }: { title: string; alt: string; image?:
 export function GradCam() {
   const [selectedSubjectId, setSelectedSubjectId] = useState<string>()
   const [selectedSliceIndex, setSelectedSliceIndex] = useState<number>()
-  const [model, setModel] = useState<ModelName>('attention')
+  const [model, setModel] = usePreferredModel()
   const subjectsQuery = useSubjects()
   const subjects = subjectsQuery.data ?? EMPTY_SUBJECTS
   const slicesQuery = useSubjectSlices(selectedSubjectId)
