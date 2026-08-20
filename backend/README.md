@@ -10,9 +10,49 @@ Visualization"\*\* (Amado, Cordova, Espiña, Maglalang — UST, 2026).
 
 
 
-ML pipeline only (no web server yet). A React + TypeScript + Tailwind
+The FastAPI service exposes the trained models and thesis artifacts to the
 
-frontend, and an API layer connecting them, come in a later step.
+React frontend.
+
+
+## Run the API locally
+
+
+From this directory, after installing the project dependencies:
+
+
+```powershell
+
+.venv\Scripts\Activate.ps1
+
+pip install -e .
+
+python -m uvicorn stroke_classifier.api.main:app --reload --port 8000
+
+```
+
+
+Verify the service before opening the frontend:
+
+
+```powershell
+
+Invoke-RestMethod http://localhost:8000/api/health
+
+```
+
+
+The frontend's Vite development server proxies `/api` requests to this
+service, so run it separately from `frontend`:
+
+
+```powershell
+
+npm install
+
+npm run dev
+
+```
 
 
 

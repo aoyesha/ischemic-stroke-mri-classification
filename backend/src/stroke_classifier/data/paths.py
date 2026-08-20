@@ -38,11 +38,21 @@ def _case_paths(root: Path, subject_id: str, session: str) -> SubjectCase:
     return SubjectCase(
         subject_id=subject_id,
         session=session,
-        dwi_path=subj_dir / "dwi" / f"{stem}_{cfg.dwi_suffix}.nii",
-        adc_path=subj_dir / "dwi" / f"{stem}_{cfg.adc_suffix}.nii",
+        dwi_path=_resolve_nifti_path(subj_dir / "dwi" / f"{stem}_{cfg.dwi_suffix}.nii"),
+        adc_path=_resolve_nifti_path(subj_dir / "dwi" / f"{stem}_{cfg.adc_suffix}.nii"),
         flair_path=subj_dir / "anat" / f"{stem}_{cfg.flair_suffix}.nii",
         mask_path=deriv_dir / f"{stem}_{cfg.mask_suffix}.nii",
     )
+
+
+def _resolve_nifti_path(path: Path) -> Path:
+    """Resolve datasets that unpack a NIfTI payload inside a ``.nii`` directory."""
+
+    if not path.is_dir():
+        return path
+
+    candidates = sorted(path.glob("*.nii")) + sorted(path.glob("*.nii.gz"))
+    return candidates[0] if candidates else path
 
 
 def discover_subjects(root: Path = RAW_DATA_DIR) -> list[str]:

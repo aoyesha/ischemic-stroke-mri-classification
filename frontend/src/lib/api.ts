@@ -149,7 +149,9 @@ export interface DatasetSummary {
   checkpoints: Record<ModelName, CheckpointMeta>
 }
 
-const API_BASE_URL: string = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'
+// Keep local development on the Vite proxy; deployments can provide an
+// absolute backend URL through VITE_API_BASE_URL.
+const API_BASE_URL: string = import.meta.env.VITE_API_BASE_URL || ''
 
 export class ApiError extends Error {
   status: number
