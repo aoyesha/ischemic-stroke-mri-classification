@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { GradCam } from './GradCam'
 import type { ModelName } from '../lib/api'
 
@@ -47,6 +47,10 @@ vi.mock('../hooks/useGradCam', () => ({
 }))
 
 describe('GradCam', () => {
+  beforeEach(() => {
+    window.localStorage.clear()
+  })
+
   it('presents API-backed comparison images and neutral per-slice metrics', () => {
     render(<GradCam />)
 
