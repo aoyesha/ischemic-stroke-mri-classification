@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
 import {
   Area,
   AreaChart,
@@ -11,6 +10,7 @@ import {
   YAxis,
 } from 'recharts'
 
+import { Badge } from '../components/ui/Badge'
 import { Card } from '../components/ui/Card'
 import {
   Table,
@@ -20,34 +20,10 @@ import {
   TableHeader,
   TableRow,
 } from '../components/ui/Table'
-
-type ThresholdMode = 'default' | 'f1' | 'custom'
-
-type PredictionRecord = {
-  case_id: string
-  slice_index: number
-  probability: number
-  ground_truth: number
-  predicted_label_default: number
-  predicted_label_f1_optimized: number
-}
-
-type PaginatedPredictions = {
-  model: 'baseline' | 'attention'
-  f1_optimized_threshold: number
-  total: number
-  page: number
-  page_size: number
-  items: PredictionRecord[]
-}
-
-type MetricValues = {
-  threshold: number
-}
-
-type MetricsResponse = {
-  f1_optimized_threshold_metrics?: MetricValues
-}
+import { ThresholdSlider } from '../components/ui/ThresholdSlider'
+import type { ThresholdMode } from '../components/ui/ThresholdSlider'
+import { useAllPredictions, useMetrics } from '../hooks'
+import type { PredictionRecord } from '../lib/api'
 
 type PredictedFilter = 'all' | 'present' | 'absent'
 type StatusFilter = 'all' | 'correct' | 'incorrect'
@@ -61,88 +37,10 @@ type DistributionPoint = {
 const MODEL = 'attention' as const
 
 const DEFAULT_THRESHOLD = 0.5
-const API_PAGE_SIZE = 500
 const TABLE_PAGE_SIZE = 5
 
 const KDE_POINT_COUNT = 50
 const KDE_BANDWIDTH = 0.065
-
-const COLORS = {
-  blue: '#3478f6',
-  blueLight: '#a9c2ff',
-  blueVeryLight: '#eaf1ff',
-
-  red: '#e5484d',
-  redLight: '#fde8e8',
-
-  teal: '#14b8a6',
-  tealLight: '#84dfd4',
-
-  neutralBadge: '#edf0f3',
-  neutralText: '#59616c',
-
-  border: '#d8dee8',
-  borderLight: '#e1e6ed',
-
-  tableHeader: '#edf2f7',
-  background: '#ffffff',
-
-  text: '#252c37',
-  secondaryText: '#606977',
-}
-
-async function fetchJson<T>(url: string): Promise<T> {
-  const response = await fetch(url, {
-    headers: {
-      Accept: 'application/json',
-    },
-  })
-
-  if (!response.ok) {
-    throw new Error(`Request failed (${response.status})`)
-  }
-
-  return (await response.json()) as T
-}
-
-async function fetchAllPredictions(): Promise<{
-  items: PredictionRecord[]
-  total: number
-  apiF1Threshold: number
-}> {
-  const firstPage = await fetchJson<PaginatedPredictions>(
-    `/api/predictions/${MODEL}?page=1&page_size=${API_PAGE_SIZE}`,
-  )
-
-  const pageCount = Math.ceil(firstPage.total / API_PAGE_SIZE)
-
-  if (pageCount <= 1) {
-    return {
-      items: firstPage.items,
-      total: firstPage.total,
-      apiF1Threshold: firstPage.f1_optimized_threshold,
-    }
-  }
-
-  const otherPages = await Promise.all(
-    Array.from({ length: pageCount - 1 }, (_, index) => {
-      const page = index + 2
-
-      return fetchJson<PaginatedPredictions>(
-        `/api/predictions/${MODEL}?page=${page}&page_size=${API_PAGE_SIZE}`,
-      )
-    }),
-  )
-
-  return {
-    items: [
-      ...firstPage.items,
-      ...otherPages.flatMap((result) => result.items),
-    ],
-    total: firstPage.total,
-    apiF1Threshold: firstPage.f1_optimized_threshold,
-  }
-}
 
 /*
  * Produces a KDE-like probability-density shape from the real test
@@ -255,11 +153,7 @@ function CorrectIcon() {
   return (
     <span
       title="Correct prediction"
-      className="inline-flex h-5 w-5 items-center justify-center rounded-full border"
-      style={{
-        color: COLORS.teal,
-        borderColor: COLORS.teal,
-      }}
+      className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-teal text-teal"
     >
       <svg
         viewBox="0 0 24 24"
@@ -278,11 +172,7 @@ function IncorrectIcon() {
   return (
     <span
       title="Incorrect prediction"
-      className="inline-flex h-5 w-5 items-center justify-center rounded-full border"
-      style={{
-        color: COLORS.red,
-        borderColor: COLORS.red,
-      }}
+      className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-error text-error"
     >
       <svg
         viewBox="0 0 24 24"
@@ -316,6 +206,9 @@ function ActionIcon() {
   )
 }
 
+const selectClassName =
+  'h-8 rounded border border-stroke bg-surface px-2.5 text-xs font-medium text-on-surface-variant outline-none transition hover:bg-app-bg focus:border-medical-blue'
+
 export function Predictions() {
   const [threshold, setThreshold] = useState(DEFAULT_THRESHOLD)
   const [thresholdMode, setThresholdMode] =
@@ -331,22 +224,17 @@ export function Predictions() {
 
   const [page, setPage] = useState(1)
 
-  const predictionsQuery = useQuery({
-    queryKey: ['predictions', MODEL],
-    queryFn: fetchAllPredictions,
-  })
+  const predictionsQuery = useAllPredictions(MODEL)
+  const metricsQuery = useMetrics(MODEL)
 
-  const metricsQuery = useQuery({
-    queryKey: ['metrics', MODEL],
-    queryFn: () =>
-      fetchJson<MetricsResponse>(`/api/metrics/${MODEL}`),
-  })
-
-  const records = predictionsQuery.data?.items ?? []
+  const records = useMemo(
+    () => predictionsQuery.data?.items ?? [],
+    [predictionsQuery.data],
+  )
 
   const f1Threshold =
-    metricsQuery.data?.f1_optimized_threshold_metrics?.threshold ??
-    predictionsQuery.data?.apiF1Threshold ??
+    metricsQuery.data?.f1_optimized_threshold_metrics.threshold ??
+    predictionsQuery.data?.f1OptimizedThreshold ??
     DEFAULT_THRESHOLD
 
   const caseIds = useMemo(() => {
@@ -438,13 +326,13 @@ export function Predictions() {
   const thresholdPercent =
     Math.max(0, Math.min(1, threshold)) * 100
 
-  function useDefaultThreshold() {
+  function applyDefaultThreshold() {
     setThresholdMode('default')
     setThreshold(DEFAULT_THRESHOLD)
     setPage(1)
   }
 
-  function useF1Threshold() {
+  function applyF1Threshold() {
     setThresholdMode('f1')
     setThreshold(f1Threshold)
     setPage(1)
@@ -462,6 +350,14 @@ export function Predictions() {
     }
 
     setPage(1)
+  }
+
+  function handleModeChange(mode: ThresholdMode) {
+    if (mode === 'default') {
+      applyDefaultThreshold()
+    } else if (mode === 'f1') {
+      applyF1Threshold()
+    }
   }
 
   function resetPage() {
@@ -514,632 +410,457 @@ export function Predictions() {
   }
 
   return (
-    <div className="px-6 py-6 lg:px-8 lg:py-7">
-      <div className="mx-auto w-full max-w-[1160px]">
-        {/* PAGE TITLE */}
-        <div className="mb-5">
-          <h1 className="text-[27px] font-semibold tracking-[-0.02em] text-[#222936]">
-            Predictions Details
-          </h1>
+    <div className="space-y-stack-lg p-container-padding">
+      <div>
+        <p className="text-sm font-medium text-medical-blue">
+          Threshold Analysis
+        </p>
 
-          <p className="mt-1 text-[14px] text-[#59616d]">
-            Detailed slice-level analysis and threshold configuration.
-          </p>
-        </div>
+        <h1 className="mt-stack-sm text-3xl font-semibold text-on-surface">
+          Predictions Details
+        </h1>
 
-        {/* MAIN LAYOUT */}
-        <div className="grid items-start gap-[14px] lg:grid-cols-[250px_minmax(0,1fr)]">
-          {/* LEFT COLUMN */}
-          <div className="space-y-[14px]">
-            {/* THRESHOLD CARD */}
-            <Card className="border border-[#d6dde7] bg-white p-0 shadow-[0_1px_3px_rgba(15,23,42,0.055)]">
-              <div className="p-4">
-                <div className="flex items-center gap-2">
-                  <span className="text-[#374151]">
-                    <ThresholdIcon />
-                  </span>
+        <p className="mt-stack-sm text-on-surface-variant">
+          Detailed slice-level analysis and threshold configuration.
+        </p>
+      </div>
 
-                  <h2 className="text-[15px] font-semibold text-[#252c37]">
-                    Decision Threshold
-                  </h2>
-                </div>
+      <div className="grid items-start gap-stack-md lg:grid-cols-[260px_minmax(0,1fr)]">
+        {/* LEFT COLUMN */}
+        <div className="space-y-stack-md">
+          {/* THRESHOLD CARD */}
+          <Card className="p-container-padding">
+            <div className="flex items-center gap-stack-sm">
+              <span className="text-on-surface-variant">
+                <ThresholdIcon />
+              </span>
 
-                <div className="mt-4 flex items-center justify-between">
-                  <span className="text-[10px] font-semibold uppercase tracking-[0.055em] text-[#66707c]">
-                    Current Threshold
-                  </span>
-
-                  <span
-                    className="font-mono text-[14px] font-semibold"
-                    style={{ color: COLORS.blue }}
-                  >
-                    {threshold.toFixed(2)}
-                  </span>
-                </div>
-
-                <div className="mt-3">
-                  <input
-                    type="range"
-                    min={0}
-                    max={1}
-                    step={0.01}
-                    value={threshold}
-                    onChange={(event) =>
-                      changeThreshold(
-                        Number(event.target.value),
-                      )
-                    }
-                    aria-label="Decision threshold"
-                    className="h-[6px] w-full cursor-pointer appearance-none rounded-full"
-                    style={{
-                      accentColor: COLORS.blue,
-                      background: `linear-gradient(
-                        to right,
-                        ${COLORS.blue} 0%,
-                        ${COLORS.blue} ${thresholdPercent}%,
-                        #e1e5eb ${thresholdPercent}%,
-                        #e1e5eb 100%
-                      )`,
-                    }}
-                  />
-                </div>
-
-                <div className="mt-2 flex justify-between text-[10px] font-medium text-[#737b87]">
-                  <span>
-                    0.0 (High Recall)
-                  </span>
-
-                  <span>
-                    1.0 (High Precision)
-                  </span>
-                </div>
-
-                <div className="mt-4 grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={useDefaultThreshold}
-                    className={`rounded-[5px] border px-2 py-2 text-[11px] font-medium transition ${
-                      thresholdMode === 'default'
-                        ? 'border-[#5f8ff7] bg-[#edf3ff] text-[#316de6]'
-                        : 'border-[#d5dce6] bg-white text-[#424b58] hover:bg-[#f8fafc]'
-                    }`}
-                  >
-                    Default (0.50)
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={useF1Threshold}
-                    className={`rounded-[5px] border px-2 py-2 text-[11px] font-medium transition ${
-                      thresholdMode === 'f1'
-                        ? 'border-[#5f8ff7] bg-[#edf3ff] text-[#316de6]'
-                        : 'border-[#d5dce6] bg-white text-[#424b58] hover:bg-[#f8fafc]'
-                    }`}
-                  >
-                    F1 Optimized
-                  </button>
-                </div>
-
-                <div className="mt-3 flex items-center justify-between text-[10px]">
-                  <span className="text-[#7a8390]">
-                    F1-optimized
-                  </span>
-
-                  <span className="font-mono font-semibold text-[#4f5966]">
-                    {f1Threshold.toFixed(2)}
-                  </span>
-                </div>
-
-                {thresholdMode === 'custom' && (
-                  <div className="mt-2 rounded bg-[#f7f8fa] px-2 py-1.5 text-center text-[9px] font-medium text-[#69727e]">
-                    Custom threshold selected
-                  </div>
-                )}
-              </div>
-            </Card>
-
-            {/* DISTRIBUTION CARD */}
-            <Card className="border border-[#d6dde7] bg-white p-0 shadow-[0_1px_3px_rgba(15,23,42,0.055)]">
-              <div className="px-4 pb-1 pt-4">
-                <h2 className="text-[15px] font-semibold text-[#252c37]">
-                  Prediction Distribution
-                </h2>
-
-                <p className="mt-1 text-[10px] font-semibold uppercase tracking-[0.055em] text-[#66707c]">
-                  Probability Density
-                </p>
-              </div>
-
-              <div className="relative px-2">
-                {/* Threshold label outside SVG clipping */}
-                <div
-                  className="pointer-events-none absolute top-[5px] z-10 -translate-x-1/2 rounded-sm bg-white px-1.5 py-0.5 text-[9px] font-semibold leading-none"
-                  style={{
-                    left: `calc(8% + ${thresholdPercent * 0.84}%)`,
-                    color: COLORS.red,
-                  }}
-                >
-                  {threshold.toFixed(2)}
-                </div>
-
-                <div className="h-[220px]">
-                  <ResponsiveContainer
-                    width="100%"
-                    height="100%"
-                  >
-                    <AreaChart
-                      data={distribution}
-                      margin={{
-                        top: 20,
-                        right: 8,
-                        bottom: 2,
-                        left: -20,
-                      }}
-                    >
-                      <defs>
-                        <linearGradient
-                          id="absentProbabilityFill"
-                          x1="0"
-                          y1="0"
-                          x2="0"
-                          y2="1"
-                        >
-                          <stop
-                            offset="0%"
-                            stopColor={COLORS.blueLight}
-                            stopOpacity={0.9}
-                          />
-
-                          <stop
-                            offset="100%"
-                            stopColor={COLORS.blueLight}
-                            stopOpacity={0.48}
-                          />
-                        </linearGradient>
-
-                        <linearGradient
-                          id="presentProbabilityFill"
-                          x1="0"
-                          y1="0"
-                          x2="0"
-                          y2="1"
-                        >
-                          <stop
-                            offset="0%"
-                            stopColor={COLORS.tealLight}
-                            stopOpacity={0.95}
-                          />
-
-                          <stop
-                            offset="100%"
-                            stopColor={COLORS.tealLight}
-                            stopOpacity={0.5}
-                          />
-                        </linearGradient>
-                      </defs>
-
-                      <CartesianGrid
-                        vertical={false}
-                        stroke="#d9dee8"
-                        strokeDasharray="3 3"
-                      />
-
-                      <XAxis
-                        dataKey="probability"
-                        type="number"
-                        domain={[0, 1]}
-                        ticks={[0, 0.5, 1]}
-                        tickLine={false}
-                        axisLine={{
-                          stroke: '#aeb6c2',
-                        }}
-                        tick={{
-                          fontSize: 9,
-                          fill: '#737b87',
-                        }}
-                        tickFormatter={(value) =>
-                          Number(value).toFixed(1)
-                        }
-                      />
-
-                      <YAxis
-                        domain={[0, 1]}
-                        ticks={[0, 0.5, 1]}
-                        tickLine={false}
-                        axisLine={false}
-                        tick={{
-                          fontSize: 9,
-                          fill: '#87909d',
-                        }}
-                      />
-
-                      <Tooltip
-                        contentStyle={{
-                          border: '1px solid #d7dde6',
-                          borderRadius: '6px',
-                          backgroundColor: '#ffffff',
-                          boxShadow:
-                            '0 4px 14px rgba(15,23,42,0.08)',
-                          fontSize: '10px',
-                        }}
-                        formatter={(value, name) => [
-                          `${(
-                            Number(value) * 100
-                          ).toFixed(1)}%`,
-                          name === 'present'
-                            ? 'Present (GT)'
-                            : 'Absent (GT)',
-                        ]}
-                        labelFormatter={(value) =>
-                          `Probability ${Number(value).toFixed(2)}`
-                        }
-                      />
-
-                      <ReferenceLine
-                        x={threshold}
-                        stroke={COLORS.red}
-                        strokeWidth={1.25}
-                        strokeDasharray="4 3"
-                      />
-
-                      <Area
-                        type="monotone"
-                        dataKey="absent"
-                        stroke="#7da2ff"
-                        strokeWidth={1.5}
-                        fill="url(#absentProbabilityFill)"
-                        fillOpacity={1}
-                        isAnimationActive={false}
-                      />
-
-                      <Area
-                        type="monotone"
-                        dataKey="present"
-                        stroke={COLORS.teal}
-                        strokeWidth={1.5}
-                        fill="url(#presentProbabilityFill)"
-                        fillOpacity={1}
-                        isAnimationActive={false}
-                      />
-                    </AreaChart>
-                  </ResponsiveContainer>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-center gap-5 px-4 pb-4 pt-2 text-[10px] font-medium text-[#404854]">
-                <span className="inline-flex items-center gap-1.5">
-                  <span
-                    className="h-2.5 w-2.5 rounded-[2px]"
-                    style={{
-                      backgroundColor: COLORS.blueLight,
-                    }}
-                  />
-
-                  Absent (GT)
-                </span>
-
-                <span className="inline-flex items-center gap-1.5">
-                  <span
-                    className="h-2.5 w-2.5 rounded-[2px]"
-                    style={{
-                      backgroundColor: COLORS.teal,
-                    }}
-                  />
-
-                  Present (GT)
-                </span>
-              </div>
-            </Card>
-          </div>
-
-          {/* SLICE DETAILS TABLE */}
-          <Card className="flex flex-col overflow-hidden border border-[#d6dde7] bg-white p-0 shadow-[0_1px_3px_rgba(15,23,42,0.055)] lg:h-[465px]">
-            {/* TABLE TOP BAR */}
-            <div className="flex flex-col gap-3 border-b border-[#d9e0e9] px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
-              <div className="flex items-center gap-2">
-                <span className="text-[#3d4653]">
-                  <FilterIcon />
-                </span>
-
-                <h2 className="text-[15px] font-semibold text-[#252c37]">
-                  Slice Details
-                </h2>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <select
-                  value={caseFilter}
-                  onChange={(event) => {
-                    setCaseFilter(event.target.value)
-                    resetPage()
-                  }}
-                  className="h-[30px] rounded-[5px] border border-[#d5dce6] bg-[#fbfcfe] px-2.5 text-[10px] font-medium text-[#444d59] outline-none transition hover:bg-white focus:border-[#7ea4f9]"
-                >
-                  <option value="all">
-                    All Cases
-                  </option>
-
-                  {caseIds.map((caseId) => (
-                    <option
-                      key={caseId}
-                      value={caseId}
-                    >
-                      {caseId}
-                    </option>
-                  ))}
-                </select>
-
-                <select
-                  value={predictedFilter}
-                  onChange={(event) => {
-                    setPredictedFilter(
-                      event.target.value as PredictedFilter,
-                    )
-                    resetPage()
-                  }}
-                  className="h-[30px] rounded-[5px] border border-[#d5dce6] bg-[#fbfcfe] px-2.5 text-[10px] font-medium text-[#444d59] outline-none transition hover:bg-white focus:border-[#7ea4f9]"
-                >
-                  <option value="all">
-                    Predicted: All
-                  </option>
-
-                  <option value="present">
-                    Predicted: Present
-                  </option>
-
-                  <option value="absent">
-                    Predicted: Absent
-                  </option>
-                </select>
-
-                <select
-                  value={statusFilter}
-                  onChange={(event) => {
-                    setStatusFilter(
-                      event.target.value as StatusFilter,
-                    )
-                    resetPage()
-                  }}
-                  className="h-[30px] rounded-[5px] border border-[#d5dce6] bg-[#fbfcfe] px-2.5 text-[10px] font-medium text-[#444d59] outline-none transition hover:bg-white focus:border-[#7ea4f9]"
-                >
-                  <option value="all">
-                    Status: All
-                  </option>
-
-                  <option value="correct">
-                    Status: Correct
-                  </option>
-
-                  <option value="incorrect">
-                    Status: Incorrect
-                  </option>
-                </select>
-              </div>
+              <h2 className="text-lg font-semibold text-on-surface">
+                Decision Threshold
+              </h2>
             </div>
 
-            {/* TABLE */}
-            <div className="flex-1 overflow-hidden">
-              <Table>
-                <TableHeader>
-                  <TableRow className="hover:bg-transparent">
-                    <TableHead className="bg-[#edf2f7] px-3 py-2 text-[10px] font-semibold text-[#505966]">
-                      Case ID
-                    </TableHead>
-
-                    <TableHead className="bg-[#edf2f7] px-3 py-2 text-[10px] font-semibold text-[#505966]">
-                      Slice
-                    </TableHead>
-
-                    <TableHead className="bg-[#edf2f7] px-3 py-2 text-[10px] font-semibold text-[#505966]">
-                      Model Prob.
-                    </TableHead>
-
-                    <TableHead className="bg-[#edf2f7] px-3 py-2 text-[10px] font-semibold text-[#505966]">
-                      Predicted
-                    </TableHead>
-
-                    <TableHead className="bg-[#edf2f7] px-3 py-2 text-[10px] font-semibold text-[#505966]">
-                      Ground Truth
-                    </TableHead>
-
-                    <TableHead className="bg-[#edf2f7] px-3 py-2 text-center text-[10px] font-semibold text-[#505966]">
-                      Status
-                    </TableHead>
-
-                    <TableHead className="bg-[#edf2f7] px-3 py-2 text-center text-[10px] font-semibold text-[#505966]">
-                      Action
-                    </TableHead>
-                  </TableRow>
-                </TableHeader>
-
-                <TableBody>
-                  {pageRecords.map((record) => {
-                    const predicted =
-                      record.probability >= threshold ? 1 : 0
-
-                    const correct =
-                      predicted === record.ground_truth
-
-                    const belowThreshold =
-                      predicted === 0 &&
-                      record.ground_truth === 1
-
-                    return (
-                      <TableRow
-                        key={`${record.case_id}-${record.slice_index}`}
-                        className="h-[45px] border-b border-[#e1e6ed] hover:bg-[#f9fbfd]"
-                      >
-                        <TableCell className="whitespace-nowrap px-3 py-2 font-mono text-[11px] text-[#404854]">
-                          {record.case_id}
-                        </TableCell>
-
-                        <TableCell className="whitespace-nowrap px-3 py-2 font-mono text-[11px] text-[#5c6470]">
-                          S-
-                          {String(record.slice_index).padStart(
-                            3,
-                            '0',
-                          )}
-                        </TableCell>
-
-                        {/* Probability */}
-                        <TableCell className="px-3 py-2">
-                          <div className="flex min-w-[108px] items-center gap-2">
-                            <span className="w-8 font-mono text-[11px] font-semibold text-[#3f4753]">
-                              {record.probability.toFixed(2)}
-                            </span>
-
-                            <div className="h-[6px] flex-1 overflow-hidden rounded-full bg-[#e7ebf0]">
-                              <div
-                                className="h-full rounded-full transition-all duration-150"
-                                style={{
-                                  width: `${Math.max(
-                                    3,
-                                    record.probability * 100,
-                                  )}%`,
-                                  backgroundColor:
-                                    predicted === 1
-                                      ? COLORS.red
-                                      : '#9cbdfd',
-                                }}
-                              />
-                            </div>
-                          </div>
-                        </TableCell>
-
-                        {/* Predicted */}
-                        <TableCell className="px-3 py-2">
-                          <div className="inline-flex min-w-[58px] flex-col items-center">
-                            <span
-                              className={`inline-flex rounded-[4px] px-2 py-[3px] text-[9px] font-semibold tracking-[0.02em] ${
-                                predicted === 1
-                                  ? 'bg-[#fde7e7] text-[#d43f44]'
-                                  : 'bg-[#edf0f3] text-[#59616c]'
-                              }`}
-                            >
-                              {labelText(predicted)}
-                            </span>
-
-                            {belowThreshold && (
-                              <span className="mt-0.5 text-[8px] font-medium leading-none text-[#e5484d]">
-                                (Below Thr)
-                              </span>
-                            )}
-                          </div>
-                        </TableCell>
-
-                        {/* Ground truth */}
-                        <TableCell className="px-3 py-2">
-                          <span
-                            className={`inline-flex rounded-[4px] px-2 py-[3px] text-[9px] font-semibold tracking-[0.02em] ${
-                              record.ground_truth === 1
-                                ? 'bg-[#fde7e7] text-[#d43f44]'
-                                : 'bg-[#edf0f3] text-[#59616c]'
-                            }`}
-                          >
-                            {labelText(record.ground_truth)}
-                          </span>
-                        </TableCell>
-
-                        {/* Status */}
-                        <TableCell className="px-3 py-2 text-center">
-                          {correct ? (
-                            <CorrectIcon />
-                          ) : (
-                            <IncorrectIcon />
-                          )}
-                        </TableCell>
-
-                        {/* Action */}
-                        <TableCell className="px-3 py-2 text-center">
-                          <a
-                            href={`/mri-analysis?subject_id=${encodeURIComponent(
-                              record.case_id,
-                            )}&slice_index=${
-                              record.slice_index
-                            }&model=${MODEL}`}
-                            title="Open slice analysis"
-                            aria-label={`Open ${record.case_id} slice ${record.slice_index}`}
-                            className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[#3478f6] transition hover:bg-[#edf3ff]"
-                          >
-                            <ActionIcon />
-                          </a>
-                        </TableCell>
-                      </TableRow>
-                    )
-                  })}
-
-                  {pageRecords.length === 0 && (
-                    <TableRow>
-                      <TableCell
-                        colSpan={7}
-                        className="py-14 text-center text-[11px] text-[#7a8390]"
-                      >
-                        No slices match the selected filters.
-                      </TableCell>
-                    </TableRow>
-                  )}
-                </TableBody>
-              </Table>
+            <div className="mt-stack-md">
+              <ThresholdSlider
+                value={threshold}
+                onChange={changeThreshold}
+                mode={thresholdMode}
+                onModeChange={handleModeChange}
+                label="Current Threshold"
+              />
             </div>
 
-            {/* PAGINATION */}
-            <div className="mt-auto flex min-h-[48px] flex-col gap-2 border-t border-[#dce2ea] bg-[#fbfcfd] px-4 py-2.5 text-[11px] sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-[#59616d]">
-                Showing{' '}
-                <span className="font-medium text-[#3a424d]">
-                  {firstVisible}-{lastVisible}
-                </span>{' '}
-                of{' '}
-                <span className="font-medium text-[#3a424d]">
-                  {filteredRecords.length.toLocaleString()}
-                </span>{' '}
-                slices
+            <div className="mt-stack-sm flex justify-between text-xs text-on-surface-variant">
+              <span>0.0 (High Recall)</span>
+              <span>1.0 (High Precision)</span>
+            </div>
 
-                {filteredRecords.length !==
-                  predictionsQuery.data.total && (
-                  <span className="text-[#8b939d]">
-                    {' '}
-                    (
-                    {predictionsQuery.data.total.toLocaleString()}{' '}
-                    total)
-                  </span>
-                )}
+            <div className="mt-stack-md flex items-center justify-between text-xs text-on-surface-variant">
+              <span>F1-optimized</span>
+
+              <span className="font-mono font-semibold text-on-surface">
+                {f1Threshold.toFixed(2)}
+              </span>
+            </div>
+
+            {thresholdMode === 'custom' && (
+              <p className="mt-stack-sm rounded bg-table-header p-stack-sm text-center text-xs font-medium text-on-surface-variant">
+                Custom threshold selected
               </p>
+            )}
+          </Card>
 
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  disabled={safePage <= 1}
-                  onClick={() =>
-                    setPage((current) =>
-                      Math.max(1, current - 1),
-                    )
-                  }
-                  className="rounded-md px-2.5 py-1.5 text-[10px] font-medium text-[#59616d] transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-35"
-                >
-                  &lt; Prev
-                </button>
+          {/* DISTRIBUTION CARD */}
+          <Card className="p-container-padding">
+            <h2 className="text-lg font-semibold text-on-surface">
+              Prediction Distribution
+            </h2>
 
-                <span className="min-w-[48px] text-center text-[10px] font-medium text-[#4d5662]">
-                  {safePage} / {pageCount}
-                </span>
+            <p className="mt-stack-sm text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
+              Probability Density
+            </p>
 
-                <button
-                  type="button"
-                  disabled={safePage >= pageCount}
-                  onClick={() =>
-                    setPage((current) =>
-                      Math.min(pageCount, current + 1),
-                    )
-                  }
-                  className="rounded-md px-2.5 py-1.5 text-[10px] font-medium text-[#374151] transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-35"
-                >
-                  Next &gt;
-                </button>
+            <div className="relative mt-stack-md">
+              <div
+                className="pointer-events-none absolute top-0 z-10 -translate-x-1/2 rounded-sm bg-surface px-1.5 py-0.5 text-xs font-semibold leading-none text-error"
+                style={{
+                  left: `calc(8% + ${thresholdPercent * 0.84}%)`,
+                }}
+              >
+                {threshold.toFixed(2)}
               </div>
+
+              <div className="h-64">
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart
+                    data={distribution}
+                    margin={{ top: 20, right: 8, bottom: 2, left: -20 }}
+                  >
+                    <defs>
+                      <linearGradient
+                        id="absentProbabilityFill"
+                        x1="0"
+                        y1="0"
+                        x2="0"
+                        y2="1"
+                      >
+                        <stop
+                          offset="0%"
+                          stopColor="var(--color-medical-blue)"
+                          stopOpacity={0.45}
+                        />
+
+                        <stop
+                          offset="100%"
+                          stopColor="var(--color-medical-blue)"
+                          stopOpacity={0.1}
+                        />
+                      </linearGradient>
+
+                      <linearGradient
+                        id="presentProbabilityFill"
+                        x1="0"
+                        y1="0"
+                        x2="0"
+                        y2="1"
+                      >
+                        <stop
+                          offset="0%"
+                          stopColor="var(--color-teal)"
+                          stopOpacity={0.55}
+                        />
+
+                        <stop
+                          offset="100%"
+                          stopColor="var(--color-teal)"
+                          stopOpacity={0.12}
+                        />
+                      </linearGradient>
+                    </defs>
+
+                    <CartesianGrid
+                      vertical={false}
+                      stroke="var(--color-outline-variant)"
+                      strokeDasharray="3 3"
+                    />
+
+                    <XAxis
+                      dataKey="probability"
+                      type="number"
+                      domain={[0, 1]}
+                      ticks={[0, 0.5, 1]}
+                      tickLine={false}
+                      axisLine={{ stroke: 'var(--color-outline)' }}
+                      tick={{ fontSize: 11, fill: 'var(--color-on-surface-variant)' }}
+                      tickFormatter={(value) => Number(value).toFixed(1)}
+                    />
+
+                    <YAxis
+                      domain={[0, 1]}
+                      ticks={[0, 0.5, 1]}
+                      tickLine={false}
+                      axisLine={false}
+                      tick={{ fontSize: 11, fill: 'var(--color-on-surface-variant)' }}
+                    />
+
+                    <Tooltip
+                      contentStyle={{
+                        border: '1px solid var(--color-stroke)',
+                        borderRadius: '6px',
+                        backgroundColor: 'var(--color-surface)',
+                        fontSize: '11px',
+                      }}
+                      formatter={(value, name) => [
+                        `${(Number(value) * 100).toFixed(1)}%`,
+                        name === 'present' ? 'Present (GT)' : 'Absent (GT)',
+                      ]}
+                      labelFormatter={(value) =>
+                        `Probability ${Number(value).toFixed(2)}`
+                      }
+                    />
+
+                    <ReferenceLine
+                      x={threshold}
+                      stroke="var(--color-error)"
+                      strokeWidth={1.25}
+                      strokeDasharray="4 3"
+                    />
+
+                    <Area
+                      type="monotone"
+                      dataKey="absent"
+                      stroke="var(--color-medical-blue)"
+                      strokeWidth={1.5}
+                      fill="url(#absentProbabilityFill)"
+                      fillOpacity={1}
+                      isAnimationActive={false}
+                    />
+
+                    <Area
+                      type="monotone"
+                      dataKey="present"
+                      stroke="var(--color-teal)"
+                      strokeWidth={1.5}
+                      fill="url(#presentProbabilityFill)"
+                      fillOpacity={1}
+                      isAnimationActive={false}
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+
+            <div className="mt-stack-sm flex items-center justify-center gap-stack-md text-xs font-medium text-on-surface-variant">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-sm bg-medical-blue" />
+                Absent (GT)
+              </span>
+
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-sm bg-teal" />
+                Present (GT)
+              </span>
             </div>
           </Card>
         </div>
+
+        {/* SLICE DETAILS TABLE */}
+        <Card className="flex flex-col overflow-hidden p-0 lg:h-[465px]">
+          {/* TABLE TOP BAR */}
+          <div className="flex flex-col gap-stack-sm border-b border-stroke px-container-padding py-stack-md lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex items-center gap-stack-sm">
+              <span className="text-on-surface-variant">
+                <FilterIcon />
+              </span>
+
+              <h2 className="text-lg font-semibold text-on-surface">
+                Slice Details
+              </h2>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-stack-sm">
+              <select
+                value={caseFilter}
+                onChange={(event) => {
+                  setCaseFilter(event.target.value)
+                  resetPage()
+                }}
+                className={selectClassName}
+              >
+                <option value="all">All Cases</option>
+
+                {caseIds.map((caseId) => (
+                  <option key={caseId} value={caseId}>
+                    {caseId}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={predictedFilter}
+                onChange={(event) => {
+                  setPredictedFilter(
+                    event.target.value as PredictedFilter,
+                  )
+                  resetPage()
+                }}
+                className={selectClassName}
+              >
+                <option value="all">Predicted: All</option>
+                <option value="present">Predicted: Present</option>
+                <option value="absent">Predicted: Absent</option>
+              </select>
+
+              <select
+                value={statusFilter}
+                onChange={(event) => {
+                  setStatusFilter(
+                    event.target.value as StatusFilter,
+                  )
+                  resetPage()
+                }}
+                className={selectClassName}
+              >
+                <option value="all">Status: All</option>
+                <option value="correct">Status: Correct</option>
+                <option value="incorrect">Status: Incorrect</option>
+              </select>
+            </div>
+          </div>
+
+          {/* TABLE */}
+          <div className="flex-1 overflow-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Case ID</TableHead>
+                  <TableHead>Slice</TableHead>
+                  <TableHead>Model Prob.</TableHead>
+                  <TableHead>Predicted</TableHead>
+                  <TableHead>Ground Truth</TableHead>
+                  <TableHead className="text-center">Status</TableHead>
+                  <TableHead className="text-center">Action</TableHead>
+                </TableRow>
+              </TableHeader>
+
+              <TableBody>
+                {pageRecords.map((record) => {
+                  const predicted =
+                    record.probability >= threshold ? 1 : 0
+
+                  const correct =
+                    predicted === record.ground_truth
+
+                  const belowThreshold =
+                    predicted === 0 &&
+                    record.ground_truth === 1
+
+                  return (
+                    <TableRow
+                      key={`${record.case_id}-${record.slice_index}`}
+                    >
+                      <TableCell className="whitespace-nowrap font-mono text-xs">
+                        {record.case_id}
+                      </TableCell>
+
+                      <TableCell className="whitespace-nowrap font-mono text-xs">
+                        S-
+                        {String(record.slice_index).padStart(3, '0')}
+                      </TableCell>
+
+                      {/* Probability */}
+                      <TableCell>
+                        <div className="flex min-w-28 items-center gap-stack-sm">
+                          <span className="w-8 font-mono text-xs font-semibold text-on-surface">
+                            {record.probability.toFixed(2)}
+                          </span>
+
+                          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-stroke">
+                            <div
+                              className={`h-full rounded-full transition-all duration-150 ${
+                                predicted === 1
+                                  ? 'bg-error'
+                                  : 'bg-medical-blue'
+                              }`}
+                              style={{
+                                width: `${Math.max(3, record.probability * 100)}%`,
+                              }}
+                            />
+                          </div>
+                        </div>
+                      </TableCell>
+
+                      {/* Predicted */}
+                      <TableCell>
+                        <div className="inline-flex min-w-14 flex-col items-center gap-0.5">
+                          <Badge variant={predicted === 1 ? 'error' : 'neutral'}>
+                            {labelText(predicted)}
+                          </Badge>
+
+                          {belowThreshold && (
+                            <span className="text-xs font-medium leading-none text-error">
+                              (Below Thr)
+                            </span>
+                          )}
+                        </div>
+                      </TableCell>
+
+                      {/* Ground truth */}
+                      <TableCell>
+                        <Badge
+                          variant={
+                            record.ground_truth === 1 ? 'error' : 'neutral'
+                          }
+                        >
+                          {labelText(record.ground_truth)}
+                        </Badge>
+                      </TableCell>
+
+                      {/* Status */}
+                      <TableCell className="text-center">
+                        {correct ? <CorrectIcon /> : <IncorrectIcon />}
+                      </TableCell>
+
+                      {/* Action */}
+                      <TableCell className="text-center">
+                        <a
+                          href={`/mri-analysis?subject_id=${encodeURIComponent(
+                            record.case_id,
+                          )}&slice_index=${record.slice_index}&model=${MODEL}`}
+                          title="Open slice analysis"
+                          aria-label={`Open ${record.case_id} slice ${record.slice_index}`}
+                          className="inline-flex h-7 w-7 items-center justify-center rounded text-medical-blue transition hover:bg-table-header"
+                        >
+                          <ActionIcon />
+                        </a>
+                      </TableCell>
+                    </TableRow>
+                  )
+                })}
+
+                {pageRecords.length === 0 && (
+                  <TableRow>
+                    <TableCell
+                      colSpan={7}
+                      className="py-stack-lg text-center text-xs text-on-surface-variant"
+                    >
+                      No slices match the selected filters.
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </div>
+
+          {/* PAGINATION */}
+          <div className="mt-auto flex min-h-12 flex-col gap-stack-sm border-t border-stroke bg-table-header px-container-padding py-stack-sm text-xs sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-on-surface-variant">
+              Showing{' '}
+              <span className="font-medium text-on-surface">
+                {firstVisible}-{lastVisible}
+              </span>{' '}
+              of{' '}
+              <span className="font-medium text-on-surface">
+                {filteredRecords.length.toLocaleString()}
+              </span>{' '}
+              slices
+              {filteredRecords.length !== predictionsQuery.data.total && (
+                <span className="text-on-surface-variant">
+                  {' '}
+                  ({predictionsQuery.data.total.toLocaleString()} total)
+                </span>
+              )}
+            </p>
+
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={safePage <= 1}
+                onClick={() =>
+                  setPage((current) => Math.max(1, current - 1))
+                }
+                className="rounded px-2.5 py-1.5 text-xs font-medium text-on-surface-variant transition hover:bg-surface disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                &lt; Prev
+              </button>
+
+              <span className="min-w-12 text-center text-xs font-medium text-on-surface">
+                {safePage} / {pageCount}
+              </span>
+
+              <button
+                type="button"
+                disabled={safePage >= pageCount}
+                onClick={() =>
+                  setPage((current) => Math.min(pageCount, current + 1))
+                }
+                className="rounded px-2.5 py-1.5 text-xs font-medium text-on-surface transition hover:bg-surface disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Next &gt;
+              </button>
+            </div>
+          </div>
+        </Card>
       </div>
     </div>
   )
