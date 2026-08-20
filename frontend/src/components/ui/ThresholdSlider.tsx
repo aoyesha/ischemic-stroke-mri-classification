@@ -1,7 +1,7 @@
 import { useId } from 'react'
 import type { ChangeEvent } from 'react'
 
-type ThresholdMode = 'default' | 'f1'
+export type ThresholdMode = 'default' | 'f1' | 'custom'
 
 type ThresholdSliderProps = {
   value: number

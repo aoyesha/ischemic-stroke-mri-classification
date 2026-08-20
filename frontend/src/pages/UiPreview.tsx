@@ -12,10 +12,11 @@ import {
   TableRow,
 } from '../components/ui/Table'
 import { ThresholdSlider } from '../components/ui/ThresholdSlider'
+import type { ThresholdMode } from '../components/ui/ThresholdSlider'
 
 export function UiPreview() {
   const [threshold, setThreshold] = useState(0.5)
-  const [mode, setMode] = useState<'default' | 'f1'>('default')
+  const [mode, setMode] = useState<ThresholdMode>('default')
 
   return (
     <div className="mx-auto max-w-6xl space-y-stack-lg p-container-padding">
