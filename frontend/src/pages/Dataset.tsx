@@ -4,38 +4,26 @@ import dwiPreview from '../assets/dataset-dwi.png'
 import adcPreview from '../assets/dataset-adc.png'
 import maskPreview from '../assets/dataset-mask.png'
 
+import { Badge } from '../components/ui/Badge'
+import { Card } from '../components/ui/Card'
+import { StatTile } from '../components/ui/StatTile'
 import { fetchDatasetSummary } from '../lib/api'
 
-function FolderIcon() {
+function AnnotationIcon() {
   return (
     <svg
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
       strokeWidth="1.8"
-      className="h-5 w-5"
+      className="h-4 w-4"
       aria-hidden="true"
     >
-      <path d="M3.5 6.5h6l2 2h9v9a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z" />
-      <path d="M3.5 9h17" />
-    </svg>
-  )
-}
-
-function ModalityIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      className="h-5 w-5"
-      aria-hidden="true"
-    >
-      <circle cx="12" cy="7" r="2.3" />
-      <path d="M12 9.5v9" />
-      <path d="M12 12c-4 0-6-2.4-6-5" />
-      <path d="M12 12c4 0 6-2.4 6-5" />
+      <circle cx="12" cy="12" r="6" />
+      <path d="M12 3v3" />
+      <path d="M12 18v3" />
+      <path d="M3 12h3" />
+      <path d="M18 12h3" />
     </svg>
   )
 }
@@ -57,25 +45,6 @@ function ShieldIcon() {
   )
 }
 
-function AnnotationIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      className="h-4 w-4"
-      aria-hidden="true"
-    >
-      <circle cx="12" cy="12" r="6" />
-      <path d="M12 3v3" />
-      <path d="M12 18v3" />
-      <path d="M3 12h3" />
-      <path d="M18 12h3" />
-    </svg>
-  )
-}
-
 function DownloadIcon() {
   return (
     <svg
@@ -93,22 +62,6 @@ function DownloadIcon() {
   )
 }
 
-function ArrowIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      className="h-4 w-4"
-      aria-hidden="true"
-    >
-      <path d="M5 12h14" />
-      <path d="m15 8 4 4-4 4" />
-    </svg>
-  )
-}
-
 function PercentageBar({
   train,
   val,
@@ -119,23 +72,23 @@ function PercentageBar({
   test: number
 }) {
   return (
-    <div className="flex h-[25px] overflow-hidden rounded-[4px] text-[9px] font-semibold text-white">
+    <div className="flex h-6 overflow-hidden rounded text-xs font-semibold text-on-primary">
       <div
-        className="flex items-center justify-center bg-[#111a31]"
+        className="flex items-center justify-center bg-navy"
         style={{ width: `${train}%` }}
       >
         {train}% Train
       </div>
 
       <div
-        className="flex items-center justify-center bg-[#0875dd]"
+        className="flex items-center justify-center bg-medical-blue"
         style={{ width: `${val}%` }}
       >
         {val}% Val
       </div>
 
       <div
-        className="flex items-center justify-center bg-[#007f78]"
+        className="flex items-center justify-center bg-teal"
         style={{ width: `${test}%` }}
       >
         {test}% Test
@@ -144,22 +97,16 @@ function PercentageBar({
   )
 }
 
-function PreviewCard({
-  src,
-  label,
-}: {
-  src: string
-  label: string
-}) {
+function PreviewCard({ src, label }: { src: string; label: string }) {
   return (
-    <div className="group relative overflow-hidden rounded-[6px] border border-white/10 bg-black">
+    <div className="group relative overflow-hidden rounded bg-navy">
       <img
         src={src}
         alt={label}
-        className="h-[185px] w-full object-cover transition duration-200 group-hover:scale-[1.015]"
+        className="h-48 w-full object-cover transition duration-200 group-hover:scale-[1.015]"
       />
 
-      <div className="absolute bottom-2 left-2 rounded-[3px] bg-black/55 px-2.5 py-1 text-[10px] font-medium text-white backdrop-blur-sm">
+      <div className="absolute bottom-2 left-2 rounded-sm bg-navy/80 px-2.5 py-1 text-xs font-medium text-on-primary backdrop-blur-sm">
         {label}
       </div>
     </div>
@@ -174,30 +121,28 @@ export function Dataset() {
 
   if (summaryQuery.isLoading) {
     return (
-      <div className="p-8">
-        <div className="rounded-lg border border-[#d9dfe8] bg-white p-6">
-          <p className="font-medium text-[#222936]">
+      <div className="p-container-padding">
+        <Card className="p-container-padding">
+          <p className="font-medium text-on-surface">
             Loading dataset summary…
           </p>
-        </div>
+        </Card>
       </div>
     )
   }
 
   if (summaryQuery.error || !summaryQuery.data) {
     return (
-      <div className="p-8">
-        <div className="rounded-lg border border-red-200 bg-red-50 p-6">
-          <p className="font-semibold text-red-700">
-            Unable to load dataset
-          </p>
+      <div className="p-container-padding">
+        <Card className="!border-error p-container-padding">
+          <p className="font-medium text-error">Unable to load dataset</p>
 
-          <p className="mt-1 text-sm text-red-600">
+          <p className="mt-stack-sm text-sm text-on-surface-variant">
             {summaryQuery.error instanceof Error
               ? summaryQuery.error.message
               : 'The dataset summary API did not return data.'}
           </p>
-        </div>
+        </Card>
       </div>
     )
   }
@@ -205,21 +150,12 @@ export function Dataset() {
   const summary = summaryQuery.data
 
   const total = Math.max(summary.n_cases, 1)
+  const trainPercent = Math.round((summary.n_train / total) * 100)
+  const valPercent = Math.round((summary.n_val / total) * 100)
+  const testPercent = Math.round((summary.n_test / total) * 100)
 
-  const trainPercent = Math.round(
-    (summary.n_train / total) * 100,
-  )
-
-  const valPercent = Math.round(
-    (summary.n_val / total) * 100,
-  )
-
-  const testPercent = Math.round(
-    (summary.n_test / total) * 100,
-  )
-
-  const modalities = summary.available_modalities.map(
-    (value) => value.toUpperCase(),
+  const modalities = summary.available_modalities.map((value) =>
+    value.toUpperCase(),
   )
 
   function exportMetadata() {
@@ -237,12 +173,9 @@ export function Dataset() {
       checkpoints: summary.checkpoints,
     }
 
-    const blob = new Blob(
-      [JSON.stringify(metadata, null, 2)],
-      {
-        type: 'application/json',
-      },
-    )
+    const blob = new Blob([JSON.stringify(metadata, null, 2)], {
+      type: 'application/json',
+    })
 
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
@@ -258,253 +191,162 @@ export function Dataset() {
   }
 
   return (
-    <div className="px-6 py-6 lg:px-8">
-      <div className="mx-auto w-full max-w-[1160px]">
-        {/* Dataset heading */}
-        <div className="mb-6">
-          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+    <div className="space-y-stack-lg p-container-padding">
+      <div className="flex flex-col justify-between gap-stack-md sm:flex-row sm:items-end">
+        <div>
+          <p className="text-sm font-medium text-medical-blue">
+            Dataset Overview
+          </p>
+
+          <h1 className="mt-stack-sm text-3xl font-semibold text-on-surface">
+            {summary.name}
+          </h1>
+
+          <p className="mt-stack-sm max-w-2xl text-on-surface-variant">
+            Ischemic Stroke Lesion Segmentation dataset. The gold standard
+            for benchmarking segmentation algorithms on multi-modal MRI
+            scans.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={exportMetadata}
+          className="inline-flex shrink-0 items-center justify-center gap-stack-sm rounded border border-stroke bg-surface px-stack-md py-stack-sm text-sm font-medium text-on-surface-variant shadow-sm transition hover:bg-app-bg"
+        >
+          <DownloadIcon />
+          Export Meta
+        </button>
+      </div>
+
+      {/* Overview cards */}
+      <div className="grid gap-stack-md lg:grid-cols-[1fr_1fr_2fr]">
+        <StatTile value={summary.n_cases} label="Total Cases" />
+
+        <StatTile
+          value={summary.input_modality.toUpperCase()}
+          label="Primary Modality"
+        />
+
+        <Card className="p-container-padding">
+          <h2 className="text-lg font-semibold text-on-surface">
+            Available Channels &amp; Annotations
+          </h2>
+
+          <div className="mt-stack-md grid gap-stack-lg sm:grid-cols-2">
             <div>
-              <h1 className="text-[29px] font-semibold tracking-[-0.025em] text-[#20252d]">
-                {summary.name}
-              </h1>
-
-              <p className="mt-2 max-w-[760px] text-[13px] leading-[1.55] text-[#565f6b]">
-                Ischemic Stroke Lesion Segmentation dataset.
-                The gold standard for benchmarking segmentation
-                algorithms on multi-modal MRI scans.
+              <p className="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
+                Imaging Modalities
               </p>
-            </div>
 
-            <button
-              type="button"
-              onClick={exportMetadata}
-              className="inline-flex h-[34px] shrink-0 items-center justify-center gap-2 rounded-[6px] border border-[#bec6d1] bg-white px-4 text-[11px] font-semibold text-[#343c48] shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition hover:bg-[#f8fafc]"
-            >
-              <DownloadIcon />
-              Export Meta
-            </button>
-          </div>
-        </div>
-
-        {/* Overview cards */}
-        <div className="grid gap-3 lg:grid-cols-[1fr_1fr_2.05fr]">
-          {/* Total Cases */}
-          <div className="rounded-[9px] border border-[#d6dce5] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.035)]">
-            <div className="flex items-start justify-between">
-              <h2 className="text-[14px] font-semibold text-[#252c35]">
-                Total Cases
-              </h2>
-
-              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#dce8ff] text-[#3676e8]">
-                <FolderIcon />
+              <div className="mt-stack-sm flex flex-wrap gap-stack-sm">
+                {modalities.map((modality) => (
+                  <Badge
+                    key={modality}
+                    variant={
+                      modality === summary.input_modality.toUpperCase()
+                        ? 'info'
+                        : 'neutral'
+                    }
+                  >
+                    {modality}
+                  </Badge>
+                ))}
               </div>
             </div>
 
-            <div className="mt-3 text-[31px] font-semibold leading-none tracking-[-0.03em] text-[#14181f]">
-              {summary.n_cases}
-            </div>
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
+                Ground Truth
+              </p>
 
-            <p className="mt-2 text-[10px] font-medium text-[#525b67]">
-              Multi-modal MRI Scans
-            </p>
-          </div>
+              <div className="mt-stack-sm flex items-start gap-stack-sm text-sm text-on-surface">
+                <span className="mt-0.5 text-on-surface-variant">
+                  <AnnotationIcon />
+                </span>
 
-          {/* Primary modality */}
-          <div className="rounded-[9px] border border-[#d6dce5] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.035)]">
-            <div className="flex items-start justify-between">
-              <h2 className="text-[14px] font-semibold text-[#252c35]">
-                Primary Modality
-              </h2>
-
-              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#dce8ff] text-[#3676e8]">
-                <ModalityIcon />
+                <span>Expert-annotated lesion masks</span>
               </div>
             </div>
-
-            <div className="mt-3 text-[31px] font-semibold leading-none tracking-[-0.03em] text-[#14181f]">
-              {summary.input_modality.toUpperCase()}
-            </div>
-
-            <p className="mt-2 text-[10px] font-medium text-[#525b67]">
-              Diffusion-Weighted Imaging
-            </p>
           </div>
+        </Card>
+      </div>
 
-          {/* Channels + annotations */}
-          <div className="rounded-[9px] border border-[#d6dce5] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.035)]">
-            <h2 className="text-[14px] font-semibold text-[#252c35]">
-              Available Channels &amp; Annotations
+      {/* Split + integrity */}
+      <div className="grid gap-stack-md lg:grid-cols-[2fr_1fr]">
+        <Card className="p-container-padding">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-semibold text-on-surface">
+              Dataset Split Distribution
             </h2>
 
-            <div className="mt-4 grid gap-5 sm:grid-cols-[1.05fr_1fr]">
-              <div>
-                <p className="text-[9px] font-semibold uppercase tracking-[0.055em] text-[#59616d]">
-                  Imaging Modalities
-                </p>
-
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {modalities.map((modality) => (
-                    <span
-                      key={modality}
-                      className={`rounded-[4px] border px-2.5 py-1 text-[9px] font-semibold ${
-                        modality ===
-                        summary.input_modality.toUpperCase()
-                          ? 'border-[#bac7dc] bg-[#e8edf5] text-[#343c47]'
-                          : 'border-[#d1d6dd] bg-[#f3f4f6] text-[#5f6670]'
-                      }`}
-                    >
-                      {modality}
-                    </span>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <p className="text-[9px] font-semibold uppercase tracking-[0.055em] text-[#59616d]">
-                  Ground Truth
-                </p>
-
-                <div className="mt-2 flex items-start gap-2 text-[10px] leading-5 text-[#343b45]">
-                  <span className="mt-0.5">
-                    <AnnotationIcon />
-                  </span>
-
-                  <span>
-                    Expert-annotated lesion masks
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Split + integrity */}
-        <div className="mt-3 grid gap-3 lg:grid-cols-[2.05fr_1fr]">
-          {/* Dataset split */}
-          <div className="rounded-[9px] border border-[#d6dce5] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.035)]">
-            <div className="flex items-center justify-between">
-              <h2 className="text-[14px] font-semibold text-[#252c35]">
-                Dataset Split Distribution
-              </h2>
-
-              <span className="text-[9px] font-semibold text-[#525b67]">
-                n = {summary.n_cases} subjects
-              </span>
-            </div>
-
-            <div className="mt-4">
-              <PercentageBar
-                train={trainPercent}
-                val={valPercent}
-                test={testPercent}
-              />
-            </div>
-
-            <div className="mt-3 grid grid-cols-3 gap-3">
-              <div className="rounded-[5px] bg-[#f0f1f3] px-3 py-3 text-center">
-                <span className="mx-auto mb-2 block h-2.5 w-2.5 rounded-full bg-[#111a31]" />
-
-                <div className="text-[29px] font-semibold leading-none text-[#15191f]">
-                  {summary.n_train}
-                </div>
-
-                <div className="mt-2 text-[9px] font-semibold uppercase tracking-[0.07em] text-[#555d68]">
-                  Training
-                </div>
-              </div>
-
-              <div className="rounded-[5px] bg-[#f0f1f3] px-3 py-3 text-center">
-                <span className="mx-auto mb-2 block h-2.5 w-2.5 rounded-full bg-[#0875dd]" />
-
-                <div className="text-[29px] font-semibold leading-none text-[#15191f]">
-                  {summary.n_val}
-                </div>
-
-                <div className="mt-2 text-[9px] font-semibold uppercase tracking-[0.07em] text-[#555d68]">
-                  Validation
-                </div>
-              </div>
-
-              <div className="rounded-[5px] bg-[#f0f1f3] px-3 py-3 text-center">
-                <span className="mx-auto mb-2 block h-2.5 w-2.5 rounded-full bg-[#00473f]" />
-
-                <div className="text-[29px] font-semibold leading-none text-[#15191f]">
-                  {summary.n_test}
-                </div>
-
-                <div className="mt-2 text-[9px] font-semibold uppercase tracking-[0.07em] text-[#555d68]">
-                  Testing
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Integrity note */}
-          <div className="rounded-[9px] border border-[#ffaaa1] bg-[#ffd9d5] p-4 shadow-[0_1px_2px_rgba(15,23,42,0.025)]">
-            <div className="flex items-center gap-2 text-[#c4322c]">
-              <ShieldIcon />
-
-              <h2 className="text-[14px] font-semibold">
-                Data Integrity Note
-              </h2>
-            </div>
-
-            <p className="mt-3 text-[10px] leading-[1.55] text-[#b83630]">
-              Strict patient-level splitting is enforced across all
-              cohorts. Scans from the same patient across different
-              timepoints (if applicable) are guaranteed to remain
-              within the same split (Train, Val, or Test).
-            </p>
-
-            <div className="mt-4 rounded-[5px] bg-[#fff0ee] px-3 py-3 text-[9px] font-semibold leading-[1.45] text-[#b83630]">
-              This protocol strictly prevents data leakage and
-              ensures validity of evaluation metrics.
-            </div>
-          </div>
-        </div>
-
-        {/* Preview gallery */}
-        <div className="mt-3 overflow-hidden rounded-[9px] bg-[#111a31] p-4 shadow-[0_1px_2px_rgba(15,23,42,0.05)]">
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-[14px] font-semibold text-[#aeb8d1]">
-              Sample Modality Previews
-            </h2>
-
-            <span className="inline-flex items-center gap-1 text-[9px] font-medium text-[#b8c3dd]">
-              View full gallery
-              <ArrowIcon />
+            <span className="text-xs font-semibold text-on-surface-variant">
+              n = {summary.n_cases} subjects
             </span>
           </div>
 
-          <div className="grid gap-3 md:grid-cols-3">
-            <PreviewCard
-              src={dwiPreview}
-              label="DWI Channel"
-            />
-
-            <PreviewCard
-              src={adcPreview}
-              label="ADC Map"
-            />
-
-            <PreviewCard
-              src={maskPreview}
-              label="Ground Truth Mask"
+          <div className="mt-stack-md">
+            <PercentageBar
+              train={trainPercent}
+              val={valPercent}
+              test={testPercent}
             />
           </div>
+
+          <div className="mt-stack-md grid grid-cols-3 gap-stack-sm">
+            <StatTile value={summary.n_train} label="Training" />
+            <StatTile value={summary.n_val} label="Validation" />
+            <StatTile value={summary.n_test} label="Testing" />
+          </div>
+        </Card>
+
+        <Card className="!border-error !bg-error-container p-container-padding">
+          <div className="flex items-center gap-stack-sm text-on-error-container">
+            <ShieldIcon />
+
+            <h2 className="text-lg font-semibold">Data Integrity Note</h2>
+          </div>
+
+          <p className="mt-stack-md text-sm leading-relaxed text-on-error-container">
+            Strict patient-level splitting is enforced across all cohorts.
+            Every 2D slice extracted from a patient&apos;s 3D DWI volume is
+            kept within a single split (Train, Val, or Test) — no patient
+            is ever divided across splits.
+          </p>
+
+          <div className="mt-stack-md rounded bg-surface p-stack-sm text-xs font-semibold leading-relaxed text-on-error-container">
+            This protocol prevents leakage between highly correlated
+            slices from the same scan and ensures the validity of
+            evaluation metrics.
+          </div>
+        </Card>
+      </div>
+
+      {/* Preview gallery */}
+      <Card className="overflow-hidden bg-navy p-container-padding">
+        <div className="mb-stack-md flex items-center justify-between">
+          <h2 className="text-lg font-semibold text-on-primary">
+            Sample Modality Previews
+          </h2>
         </div>
 
-        {/* Required manuscript/data note */}
-        <div className="mt-3 rounded-[7px] border border-[#d9dfe7] bg-[#f7f8fa] px-4 py-3">
-          <p className="text-[10px] leading-[1.55] text-[#5c6470]">
-            <span className="font-semibold text-[#3d4652]">
-              Model input:
-            </span>{' '}
-            DWI only. ADC and FLAIR are available in the ISLES 2022
-            dataset but are not used as model inputs in this study.
-          </p>
+        <div className="grid gap-stack-md md:grid-cols-3">
+          <PreviewCard src={dwiPreview} label="DWI Channel" />
+          <PreviewCard src={adcPreview} label="ADC Map" />
+          <PreviewCard src={maskPreview} label="Ground Truth Mask" />
         </div>
-      </div>
+      </Card>
+
+      {/* Required manuscript/data note */}
+      <Card className="bg-table-header px-container-padding py-stack-md">
+        <p className="text-sm leading-relaxed text-on-surface-variant">
+          <span className="font-semibold text-on-surface">
+            Model input:
+          </span>{' '}
+          DWI only. ADC and FLAIR are available in the ISLES 2022 dataset
+          but are not used as model inputs in this study.
+        </p>
+      </Card>
     </div>
   )
 }

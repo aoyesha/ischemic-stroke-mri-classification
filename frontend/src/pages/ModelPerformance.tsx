@@ -204,7 +204,7 @@ export function ModelPerformance() {
   if (error || !baselineQuery.data || !attentionQuery.data) {
     return (
       <div className="p-container-padding">
-        <Card className="border-error p-container-padding">
+        <Card className="!border-error p-container-padding">
           <p className="font-medium text-error">
             Unable to load model performance
           </p>

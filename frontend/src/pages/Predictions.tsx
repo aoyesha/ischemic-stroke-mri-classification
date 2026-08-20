@@ -394,7 +394,7 @@ export function Predictions() {
   ) {
     return (
       <div className="p-container-padding">
-        <Card className="border-error p-container-padding">
+        <Card className="!border-error p-container-padding">
           <p className="font-medium text-error">
             Unable to load predictions
           </p>
