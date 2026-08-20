@@ -149,10 +149,6 @@ export interface DatasetSummary {
   checkpoints: Record<ModelName, CheckpointMeta>
 }
 
-// Keep local development on the Vite proxy; deployments can provide an
-// absolute backend URL through VITE_API_BASE_URL.
-const API_BASE_URL: string = import.meta.env.VITE_API_BASE_URL || ''
-
 export class ApiError extends Error {
   status: number
 
@@ -164,7 +160,11 @@ export class ApiError extends Error {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${path}`, init)
+  // Read per-call (not cached at module scope) so an absolute
+  // VITE_API_BASE_URL can be provided for deployments while local dev
+  // falls back to the Vite proxy.
+  const baseUrl = import.meta.env.VITE_API_BASE_URL || ''
+  const response = await fetch(`${baseUrl}${path}`, init)
 
   if (!response.ok) {
     const detail = await response.text().catch(() => response.statusText)

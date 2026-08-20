@@ -22,8 +22,8 @@ export function MriAnalysis() {
   const predictionQuery = usePredict(selectedSubjectId, selectedSliceIndex, model)
   const gradCamQuery = useGradCam(selectedSubjectId, selectedSliceIndex, model)
   const summaryQuery = useDatasetSummary()
-  const subjects = subjectsQuery.data ?? []
-  const slices = slicesQuery.data ?? []
+  const subjects = useMemo(() => subjectsQuery.data ?? [], [subjectsQuery.data])
+  const slices = useMemo(() => slicesQuery.data ?? [], [slicesQuery.data])
   const selectedSlicePosition = useMemo(() => slices.findIndex((slice) => slice.slice_index === selectedSliceIndex), [selectedSliceIndex, slices])
   const selectedSlice = selectedSlicePosition >= 0 ? slices[selectedSlicePosition] : undefined
   const prediction = predictionQuery.data
