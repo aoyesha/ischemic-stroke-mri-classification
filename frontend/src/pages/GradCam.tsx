@@ -8,6 +8,17 @@ const IMAGE_DATA_PREFIX = 'data:image/png;base64,'
 const EMPTY_SUBJECTS: Subject[] = []
 const EMPTY_SLICES: SliceSummary[] = []
 
+const MODEL_ARCHITECTURE: Record<ModelName, string> = {
+  attention: 'Attention-Gated 2D CNN',
+  baseline: 'Baseline 2D CNN',
+}
+
+/** `target_layer` comes back as "path (description)" -- split it for display. */
+function splitTargetLayer(value: string): [path: string, detail?: string] {
+  const match = /^(.+?)\s*\(([^)]+)\)$/.exec(value)
+  return match ? [match[1] ?? value, match[2]] : [value, undefined]
+}
+
 function StatCard({ label, value, detail }: { label: string; value: string; detail?: string }) {
   return (
     <section className="rounded-md border border-stroke bg-surface px-5 py-4 shadow-sm">
@@ -74,6 +85,9 @@ export function GradCam() {
   const imageContext = result
     ? `${result.subject_id}, slice ${result.slice_index}`
     : 'the selected case and slice'
+  const [targetLayerPath, targetLayerDetail] = result
+    ? splitTargetLayer(result.target_layer)
+    : ['—', undefined]
 
   return (
     <div className="mx-auto max-w-[1440px] space-y-6 pb-4">
@@ -239,16 +253,16 @@ export function GradCam() {
             <dl className="mt-4 grid gap-5 text-sm md:grid-cols-3">
               <div>
                 <dt className="text-on-surface-variant">Model architecture</dt>
-                <dd className="mt-1 font-medium text-on-surface">Attention-Gated 2D CNN</dd>
+                <dd className="mt-1 font-medium text-on-surface">{MODEL_ARCHITECTURE[model]}</dd>
               </div>
               <div>
                 <dt className="text-on-surface-variant">Target layer</dt>
                 <dd className="mt-1 font-mono text-xs font-medium text-on-surface">
-                  conv_blocks[-1].attention_gate
+                  {targetLayerPath}
                 </dd>
-                <dd className="mt-1 text-xs text-on-surface-variant">
-                  post-attention-gate features
-                </dd>
+                {targetLayerDetail && (
+                  <dd className="mt-1 text-xs text-on-surface-variant">{targetLayerDetail}</dd>
+                )}
               </div>
               <div>
                 <dt className="text-on-surface-variant">Colormap</dt>

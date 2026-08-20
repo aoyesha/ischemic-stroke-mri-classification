@@ -1,6 +1,8 @@
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { GradCam } from './GradCam'
+import type { ModelName } from '../lib/api'
 
 vi.mock('../hooks/useSubjects', () => ({
   useSubjects: () => ({
@@ -18,17 +20,22 @@ vi.mock('../hooks/useSubjectSlices', () => ({
   }),
 }))
 
+const GRADCAM_DATA_BY_MODEL: Record<ModelName, { target_layer: string }> = {
+  attention: { target_layer: 'conv_blocks[-1].attention_gate (post-attention-gate features)' },
+  baseline: { target_layer: 'conv_blocks[-1].conv (final convolutional layer)' },
+}
+
 vi.mock('../hooks/useGradCam', () => ({
-  useGradCam: () => ({
+  useGradCam: (_subjectId: unknown, _sliceIndex: unknown, model: ModelName) => ({
     data: {
       subject_id: 'sub-strokecase0022',
       slice_index: 12,
-      model: 'attention',
+      model,
       probability: 0.942,
       ground_truth: 1,
       dice_score: 0.1645,
       binarization_top_percent: 1.1,
-      target_layer: 'conv_blocks[-1].attention_gate (post-attention-gate features)',
+      ...GRADCAM_DATA_BY_MODEL[model],
       original_image_png: 'original-image',
       heatmap_overlay_png: 'heatmap-image',
       heatmap_mask_outline_png: 'outlined-image',
@@ -64,5 +71,17 @@ describe('GradCam', () => {
     expect(screen.getByText('conv_blocks[-1].attention_gate')).toBeInTheDocument()
     expect(screen.getByText('Jet')).toBeInTheDocument()
     expect(screen.queryByText(/threshold/i)).not.toBeInTheDocument()
+  })
+
+  it('reflects the real per-model architecture and target layer when Baseline CNN is selected', async () => {
+    render(<GradCam />)
+
+    await userEvent.selectOptions(screen.getByLabelText('Model'), 'Baseline CNN')
+
+    expect(screen.getByText('Baseline 2D CNN')).toBeInTheDocument()
+    expect(screen.getByText('conv_blocks[-1].conv')).toBeInTheDocument()
+    expect(screen.getByText('final convolutional layer')).toBeInTheDocument()
+    expect(screen.queryByText('Attention-Gated 2D CNN')).not.toBeInTheDocument()
+    expect(screen.queryByText('conv_blocks[-1].attention_gate')).not.toBeInTheDocument()
   })
 })
