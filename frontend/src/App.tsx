@@ -8,6 +8,7 @@ import { GradCam } from './pages/GradCam'
 import { ModelPerformance } from './pages/ModelPerformance'
 import { Dataset } from './pages/Dataset'
 import { Settings } from './pages/Settings'
+import { UiPreview } from './pages/UiPreview'
 
 const queryClient = new QueryClient()
 
@@ -24,6 +25,7 @@ function App() {
             <Route path="model-performance" element={<ModelPerformance />} />
             <Route path="dataset" element={<Dataset />} />
             <Route path="settings" element={<Settings />} />
+            <Route path="ui-preview" element={<UiPreview />} />
           </Route>
         </Routes>
       </BrowserRouter>
