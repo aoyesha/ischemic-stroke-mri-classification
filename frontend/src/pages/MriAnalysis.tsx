@@ -5,6 +5,7 @@ import { useGradCam } from '../hooks/useGradCam'
 import { usePredict } from '../hooks/usePredict'
 import { useSubjects } from '../hooks/useSubjects'
 import { useSubjectSlices } from '../hooks/useSubjectSlices'
+import { usePreferredModel } from '../hooks/usePreferredModel'
 
 const IMAGE_DATA_PREFIX = 'data:image/png;base64,'
 
@@ -12,7 +13,7 @@ export function MriAnalysis() {
   const [selectedSubjectId, setSelectedSubjectId] = useState<string>()
   const [searchValue, setSearchValue] = useState('')
   const [selectedSliceIndex, setSelectedSliceIndex] = useState<number>()
-  const [model, setModel] = useState<ModelName>('attention')
+  const [model, setModel] = usePreferredModel()
   const [zoom, setZoom] = useState(1)
   const [offset, setOffset] = useState({ x: 0, y: 0 })
   const dragStart = useRef<{ x: number; y: number } | undefined>(undefined)

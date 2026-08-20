@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MriAnalysis } from './MriAnalysis'
 
 vi.mock('../hooks/useSubjects', () => ({
@@ -31,6 +31,10 @@ vi.mock('../hooks/useDatasetSummary', () => ({
 }))
 
 describe('MriAnalysis', () => {
+  beforeEach(() => {
+    window.localStorage.clear()
+  })
+
   it('offers searchable real subject IDs and keeps DWI fixed', () => {
     render(<MriAnalysis />)
 
@@ -38,5 +42,13 @@ describe('MriAnalysis', () => {
     expect(screen.getByRole('combobox', { name: 'Select case' })).toBeInTheDocument()
     expect(screen.getByText('DWI (fixed)')).toBeInTheDocument()
     expect(document.querySelector('option[value="sub-strokecase0001"]')).toBeInTheDocument()
+  })
+
+  it('uses the model selected in Settings', () => {
+    window.localStorage.setItem('ischemic-ai-model', 'baseline')
+
+    render(<MriAnalysis />)
+
+    expect(screen.getByRole('combobox', { name: 'Model' })).toHaveValue('baseline')
   })
 })
