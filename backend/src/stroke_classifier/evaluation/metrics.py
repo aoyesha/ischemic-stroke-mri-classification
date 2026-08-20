@@ -16,6 +16,7 @@ from sklearn.metrics import (
     precision_score,
     recall_score,
     roc_auc_score,
+    roc_curve,
 )
 
 from stroke_classifier.config import CONFIG
@@ -38,8 +39,17 @@ def compute_metrics(labels: np.ndarray, probs: np.ndarray, threshold: float) -> 
     specificity = tn / (tn + fp) if (tn + fp) > 0 else 0.0
     f1 = f1_score(labels, preds, zero_division=0)
 
-    # ROC-AUC needs both classes present to be defined.
-    roc_auc = roc_auc_score(labels, probs) if len(np.unique(labels)) > 1 else float("nan")
+    # ROC-AUC and ROC curve need both classes present to be defined.
+    if len(np.unique(labels)) > 1:
+        roc_auc = roc_auc_score(labels, probs)
+        fpr, tpr, _ = roc_curve(labels, probs)
+        roc_points = [
+            {"fpr": float(x), "tpr": float(y)}
+            for x, y in zip(fpr, tpr)
+        ]
+    else:
+        roc_auc = float("nan")
+        roc_points = []
 
     return {
         "threshold": threshold,
@@ -49,6 +59,7 @@ def compute_metrics(labels: np.ndarray, probs: np.ndarray, threshold: float) -> 
         "specificity": specificity,
         "f1_score": f1,
         "roc_auc": roc_auc,
+        "roc_curve": roc_points,
         "tn": int(tn),
         "fp": int(fp),
         "fn": int(fn),
@@ -89,13 +100,19 @@ if __name__ == "__main__":
     labels = rng.integers(0, 2, size=200)
     probs = np.clip(labels * 0.6 + rng.normal(0, 0.25, size=200) + 0.2, 0, 1)
 
-    default_metrics = compute_metrics(labels, probs, CONFIG.threshold.default_threshold)
+    default_metrics = compute_metrics(
+        labels,
+        probs,
+        CONFIG.threshold.default_threshold,
+    )
+
     print("Metrics @ default threshold 0.5:")
     for k, v in default_metrics.items():
         print(f"  {k}: {v}")
 
     best_t = find_best_threshold(labels, probs)
     best_metrics = compute_metrics(labels, probs, best_t)
+
     print(f"\nF1-optimal threshold: {best_t}")
     print("Metrics @ F1-optimal threshold:")
     for k, v in best_metrics.items():
