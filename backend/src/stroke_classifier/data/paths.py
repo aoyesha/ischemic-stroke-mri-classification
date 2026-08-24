@@ -40,19 +40,27 @@ def _case_paths(root: Path, subject_id: str, session: str) -> SubjectCase:
         session=session,
         dwi_path=_resolve_nifti_path(subj_dir / "dwi" / f"{stem}_{cfg.dwi_suffix}.nii"),
         adc_path=_resolve_nifti_path(subj_dir / "dwi" / f"{stem}_{cfg.adc_suffix}.nii"),
-        flair_path=subj_dir / "anat" / f"{stem}_{cfg.flair_suffix}.nii",
-        mask_path=deriv_dir / f"{stem}_{cfg.mask_suffix}.nii",
+        flair_path=_resolve_nifti_path(subj_dir / "anat" / f"{stem}_{cfg.flair_suffix}.nii"),
+        mask_path=_resolve_nifti_path(deriv_dir / f"{stem}_{cfg.mask_suffix}.nii"),
     )
 
 
 def _resolve_nifti_path(path: Path) -> Path:
-    """Resolve datasets that unpack a NIfTI payload inside a ``.nii`` directory."""
+    """Resolve datasets that unpack a NIfTI payload inside a ``.nii`` directory,
+    or that ship the file gzip-compressed as ``.nii.gz`` (the ISLES-2022
+    download format) instead of the plain ``.nii`` this module builds by
+    default."""
 
-    if not path.is_dir():
-        return path
+    if path.is_dir():
+        candidates = sorted(path.glob("*.nii")) + sorted(path.glob("*.nii.gz"))
+        return candidates[0] if candidates else path
 
-    candidates = sorted(path.glob("*.nii")) + sorted(path.glob("*.nii.gz"))
-    return candidates[0] if candidates else path
+    if not path.exists():
+        gz_path = path.with_name(path.name + ".gz")
+        if gz_path.exists():
+            return gz_path
+
+    return path
 
 
 def discover_subjects(root: Path = RAW_DATA_DIR) -> list[str]:

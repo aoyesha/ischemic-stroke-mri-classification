@@ -57,7 +57,8 @@ def _encode_png_base64(image_bgr: np.ndarray) -> str:
 @router.post("/predict", response_model=PredictResponse)
 def predict(body: PredictRequest, state: AppState = Depends(get_state)) -> PredictResponse:
     sample = _get_slice(state, body.subject_id, body.slice_index)
-    probability = state.predict(body.model, _image_tensor(sample))
+    with state.inference_lock:
+        probability = state.predict(body.model, _image_tensor(sample))
 
     default_threshold = CONFIG.threshold.default_threshold
     f1_threshold = state.f1_optimized_threshold[body.model]
@@ -85,8 +86,9 @@ def gradcam(
     sample = _get_slice(state, subject_id, slice_index)
     image_tensor = _image_tensor(sample)
 
-    heatmap = state.gradcam[model].generate(image_tensor)
-    probability = state.predict(model, image_tensor)
+    with state.inference_lock:
+        heatmap = state.gradcam[model].generate(image_tensor)
+        probability = state.predict(model, image_tensor)
 
     top_percent = state.gradcam_binarization_top_percent
     dice_score = gradcam_dice_percentile(heatmap, sample.mask, top_percent)

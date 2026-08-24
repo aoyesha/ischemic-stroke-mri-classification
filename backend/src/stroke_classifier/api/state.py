@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import csv
 import json
+import threading
 from typing import cast
 
 import torch
@@ -104,6 +105,16 @@ class AppState:
         # access so the API doesn't pay the full-dataset preprocessing cost
         # at startup.
         self._slice_cache: dict[str, dict[int, SliceSample]] = {}
+
+        # `self.models` and `self.gradcam` are shared, mutable objects (a
+        # GradCAM instance stashes intermediate activations/gradients on
+        # itself between its forward and backward pass). FastAPI runs sync
+        # route handlers in a thread pool, so two concurrent /api/predict
+        # or /api/gradcam requests can otherwise interleave on the same
+        # model and corrupt each other's in-flight state (observed as a
+        # spurious `'NoneType' object has no attribute 'mean'` in
+        # GradCAM.generate). Serialize all inference through this lock.
+        self.inference_lock = threading.Lock()
 
     def subjects(self) -> list[str]:
         return list(self.subject_split_lookup.keys())
