@@ -71,7 +71,7 @@ def find_best_threshold(labels: np.ndarray, probs: np.ndarray) -> float:
     """Search for the F1-optimal decision threshold (manuscript p.60-61, RQ4).
 
     Must be called on the VALIDATION split only -- never on the test split --
-    per the manuscript's explicit constraint that threshold selection cannot
+    the manuscript's explicit constraint that threshold selection cannot
     use held-out test data.
     """
 
