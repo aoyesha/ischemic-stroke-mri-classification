@@ -14,8 +14,6 @@ from fastapi.middleware.cors import CORSMiddleware
 from stroke_classifier.api import state as state_module
 from stroke_classifier.api.routers import dataset, inference, metrics, subjects
 
-# The Vite dev server's default origin (see frontend/vite.config.ts). Add the
-# deployed frontend's origin here too once the defense-day host is known.
 ALLOWED_ORIGINS = ["http://localhost:5173"]
 
 

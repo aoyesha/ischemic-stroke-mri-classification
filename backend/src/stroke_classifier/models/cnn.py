@@ -69,9 +69,6 @@ class StrokeCNN(nn.Module):
 
         flattened_dim = self._infer_flattened_dim(model_cfg.in_channels, CONFIG.preprocessing.image_size)
 
-        # p.58: "flattened and passed through a fully connected layer, followed
-        # by a sigmoid activation function" -- one FC layer straight to the
-        # single output logit, matching Figure 3.1 exactly (no hidden FC layer).
         self.classifier = nn.Linear(flattened_dim, 1)
         self.output_activation = nn.Sigmoid()
 

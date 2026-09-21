@@ -1,9 +1,3 @@
-/**
- * Typed fetch client for the FastAPI backend (see backend/src/stroke_classifier/api/).
- * This is the only file that should call `fetch` directly -- every page
- * consumes the hooks in src/hooks/, which wrap these functions.
- */
-
 export type ModelName = 'baseline' | 'attention'
 export type SplitName = 'train' | 'val' | 'test'
 
@@ -48,7 +42,6 @@ export interface GradCamResponse {
   dice_score: number
   binarization_top_percent: number
   target_layer: string
-  /** base64-encoded PNGs -- prefix with `data:image/png;base64,` to render directly in an <img>. */
   original_image_png: string
   heatmap_overlay_png: string
   heatmap_mask_outline_png: string
@@ -160,9 +153,6 @@ export class ApiError extends Error {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  // Read per-call (not cached at module scope) so an absolute
-  // VITE_API_BASE_URL can be provided for deployments while local dev
-  // falls back to the Vite proxy.
   const baseUrl = import.meta.env.VITE_API_BASE_URL || ''
   const response = await fetch(`${baseUrl}${path}`, init)
 

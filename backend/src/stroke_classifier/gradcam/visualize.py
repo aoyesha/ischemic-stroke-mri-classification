@@ -10,9 +10,7 @@ Grad-CAM heatmap overlay, and the expert lesion mask outline side by side.
 from __future__ import annotations
 
 import matplotlib
-matplotlib.use("Agg")  # non-interactive backend -- this script only saves
-                        # figures to disk (fig.savefig), never displays them,
-                        # so it doesn't need a working Tk/Tcl GUI install.
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import torch
@@ -23,7 +21,7 @@ from stroke_classifier.data.splits import make_patient_level_split
 from stroke_classifier.gradcam.gradcam import GradCAM
 from stroke_classifier.models.cnn import build_attention_gated_cnn
 
-SMALL_LESION_MAX_PIXELS = 50  # matches evaluate_interpretability.py
+SMALL_LESION_MAX_PIXELS = 50
 
 
 def save_gradcam_figure(image, heatmap, mask, probability, lesion_pixels, out_path) -> None:
@@ -64,9 +62,6 @@ def main() -> None:
     positive_indices = [i for i in range(len(test_ds)) if test_ds.labels[i] == 1]
     lesion_pixel_counts = [int(test_ds.masks[i].astype(bool).sum()) for i in positive_indices]
 
-    # One representative large-lesion example (biggest available) and one
-    # small-lesion example (smallest non-empty), so the two figures visibly
-    # illustrate the resolution-limit finding from evaluate_interpretability.py.
     large_idx = positive_indices[int(np.argmax(lesion_pixel_counts))]
     small_candidates = [
         (i, px) for i, px in zip(positive_indices, lesion_pixel_counts)

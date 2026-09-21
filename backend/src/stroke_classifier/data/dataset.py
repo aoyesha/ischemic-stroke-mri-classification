@@ -155,7 +155,6 @@ class StrokeSliceDataset(Dataset):
         if self.train:
             image, mask = augment_slice(image, mask)
 
-        # (H, W) -> (1, H, W): single-channel DWI slice (manuscript p.55: in_channels=1)
         image_tensor = torch.from_numpy(image).unsqueeze(0).float()
         label_tensor = torch.tensor(label, dtype=torch.float32)
 

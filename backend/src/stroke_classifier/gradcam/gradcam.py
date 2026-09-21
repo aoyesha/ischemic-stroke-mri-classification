@@ -40,18 +40,8 @@ class GradCAM:
         target_layer.register_forward_hook(self._save_activations)
 
     def _save_activations(self, module, inputs, output) -> None:
-        # Clone+detach immediately: `output` itself is overwritten in place
-        # by this block's ReLU right after this hook returns, so a live
-        # reference (even detached) would end up holding post-ReLU values.
         self.activations = output.detach().clone()
 
-        # Keep a reference to the *original* (still-in-graph) tensor and ask
-        # autograd to retain its gradient during backward() -- this is what
-        # lets us read its .grad afterwards despite it being an intermediate,
-        # normally-freed tensor. Only do this if the tensor actually requires
-        # grad: this same hook also fires on plain torch.no_grad() inference
-        # passes (e.g. visualize.py's probability readout), where
-        # output.requires_grad is False and retain_grad() would raise.
         if output.requires_grad:
             output.retain_grad()
         self._hooked_output = output
@@ -68,25 +58,21 @@ class GradCAM:
         self.model.zero_grad()
 
         if image.dim() == 2:
-            image = image.unsqueeze(0)          # (H, W) -> (1, H, W)
-        image = image.unsqueeze(0)               # (1, H, W) -> (1, 1, H, W)
+            image = image.unsqueeze(0)
+        image = image.unsqueeze(0)
         image = image.to(next(self.model.parameters()).device)
 
-        output = self.model(image)               # (1,) -- sigmoid probability
+        output = self.model(image)
         score = output[0]
         score.backward()
 
-        gradients = self._hooked_output.grad       # (1, C, h, w)
-        activations = self.activations              # (1, C, h, w)
+        gradients = self._hooked_output.grad
+        activations = self.activations
 
-        # Global-average-pool the gradients per channel -> per-channel weight
-        # (the "Grad" in Grad-CAM: how much each feature map contributed to
-        # the predicted score).
-        weights = gradients.mean(dim=(2, 3), keepdim=True)      # (1, C, 1, 1)
-        cam = (weights * activations).sum(dim=1, keepdim=True)  # (1, 1, h, w)
+        weights = gradients.mean(dim=(2, 3), keepdim=True)
+        cam = (weights * activations).sum(dim=1, keepdim=True)
 
         if CONFIG.gradcam.apply_relu:
-            # p.59: "ReLU activation ... to retain only positive contributions"
             cam = F.relu(cam)
 
         if CONFIG.gradcam.upsample_to_input_size:
@@ -95,8 +81,6 @@ class GradCAM:
 
         cam = cam.squeeze().cpu().numpy()
 
-        # Normalize to [0, 1] for visualization -- Grad-CAM heatmaps are only
-        # meaningful in relative terms, so this rescale is standard practice.
         cam_min, cam_max = float(cam.min()), float(cam.max())
         if cam_max - cam_min > 1e-8:
             cam = (cam - cam_min) / (cam_max - cam_min)
@@ -120,7 +104,6 @@ if __name__ == "__main__":
     split = make_patient_level_split()
     val_ds = StrokeSliceDataset("val", split.val_subjects, train=False)
 
-    # Find a lesion-present sample so the heatmap has something to highlight.
     positive_index = next(i for i in range(len(val_ds)) if val_ds.labels[i] == 1)
     image, label = val_ds[positive_index]
 

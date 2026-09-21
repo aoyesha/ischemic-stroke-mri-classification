@@ -14,7 +14,6 @@ const MODEL_ARCHITECTURE: Record<ModelName, string> = {
   baseline: 'Baseline 2D CNN',
 }
 
-/** `target_layer` comes back as "path (description)" -- split it for display. */
 function splitTargetLayer(value: string): [path: string, detail?: string] {
   const match = /^(.+?)\s*\(([^)]+)\)$/.exec(value)
   return match ? [match[1] ?? value, match[2]] : [value, undefined]

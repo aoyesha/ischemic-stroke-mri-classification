@@ -49,8 +49,8 @@ from stroke_classifier.gradcam.dice import gradcam_dice_percentile
 from stroke_classifier.gradcam.gradcam import GradCAM
 from stroke_classifier.models.cnn import build_attention_gated_cnn, build_baseline_cnn
 
-SMALL_LESION_MAX_PIXELS = 50  # matches evaluate_interpretability.py / visualize_grid.py
-DEFAULT_PERCENT = 10.0  # fallback if evaluate_interpretability.py hasn't been run yet
+SMALL_LESION_MAX_PIXELS = 50
+DEFAULT_PERCENT = 10.0
 
 
 def load_model(model_name: str):
@@ -111,7 +111,6 @@ def main() -> None:
     baseline_correct = (baseline_probs >= threshold).astype(int) == labels
     attention_correct = (attention_probs >= threshold).astype(int) == labels
 
-    # ---- Lesion-present candidates, ranked by Grad-CAM overlap ------------
     percent = resolve_percent()
     gradcam = GradCAM(attention, attention.conv_blocks[-1].attention_gate)
 
@@ -158,7 +157,6 @@ def main() -> None:
     if not present_candidates:
         print("(none found -- try lowering the lesion-size cutoff, or check that both checkpoints are trained.)")
 
-    # ---- Lesion-absent true negatives, unranked (Grad-CAM not meaningful) --
     absent_candidates = [
         {"subject_id": str(test_ds.subject_ids[i]), "slice_index": slice_positions[i]}
         for i in range(len(test_ds))

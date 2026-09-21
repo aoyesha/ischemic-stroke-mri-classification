@@ -30,7 +30,6 @@ def augment_slice(image: np.ndarray, mask: np.ndarray) -> tuple[np.ndarray, np.n
 
     aug_cfg = CONFIG.augmentation
 
-    # p.54-55: horizontal/vertical flip, each applied with probability 0.5.
     if np.random.random() < aug_cfg.horizontal_flip_prob:
         image = np.fliplr(image).copy()
         mask = np.fliplr(mask).copy()
@@ -39,11 +38,9 @@ def augment_slice(image: np.ndarray, mask: np.ndarray) -> tuple[np.ndarray, np.n
         image = np.flipud(image).copy()
         mask = np.flipud(mask).copy()
 
-    # p.54-55: rotation within +/-15 degrees.
     degrees = np.random.uniform(-aug_cfg.rotation_degrees, aug_cfg.rotation_degrees)
     image, mask = _rotate(image, mask, degrees)
 
-    # p.54-55: intensity jitter within +/-10% of original pixel intensity.
     jitter = 1.0 + np.random.uniform(
         -aug_cfg.intensity_jitter_fraction, aug_cfg.intensity_jitter_fraction
     )

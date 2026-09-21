@@ -28,8 +28,6 @@ async function fetchAllPredictions(model: ModelName) {
   }
 }
 
-/** Fetches every page of `/api/predictions/{model}` up front so the page
- * can filter, bucket, and paginate client-side without further requests. */
 export function useAllPredictions(model: ModelName) {
   return useQuery({
     queryKey: ['predictions', model, 'all'],

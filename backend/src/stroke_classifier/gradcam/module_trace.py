@@ -43,7 +43,6 @@ def main() -> None:
 
     prep_cfg = CONFIG.preprocessing
 
-    # ---- Split membership sanity check (same logic simulate_case.py uses) ----
     split = make_patient_level_split()
     if args.subject in split.test_subjects:
         split_name = "test"
@@ -55,7 +54,6 @@ def main() -> None:
         split_name = "UNKNOWN"
     print(f"Split membership check: {args.subject} -> {split_name}\n")
 
-    # ======================================================================
     print("=== Module 1: Data/Input ===")
     case = get_case(args.subject, root=RAW_DATA_DIR)
     for label, path in [
@@ -77,7 +75,6 @@ def main() -> None:
         print(f"Mask volume shape: {mask_volume.shape}")
     print(f"case.has_dwi = {case.has_dwi}   case.has_mask = {case.has_mask}\n")
 
-    # ======================================================================
     print("=== Module 2: Preprocessing ===")
     n_slices = num_axial_slices(dwi_volume, prep_cfg.slice_axis)
     print(f"Axial slices in volume (raw, pre-filter): {n_slices}\n")
@@ -129,7 +126,6 @@ def main() -> None:
 
     print(f"\nTotal slices surviving brain-tissue filtering: {positional + 1}\n")
 
-    # ======================================================================
     print("=== Module 3: Model Development ===")
     for name in ("baseline", "attention"):
         path = CHECKPOINT_DIR / f"{name}_best.pt"
@@ -147,7 +143,6 @@ def main() -> None:
     print("\n# models/cnn.py -- the one branch that differs between the two architectures:")
     print(inspect.getsource(ConvBlock.forward))
 
-    # ======================================================================
     print("=== Module 4: Model Evaluation ===")
     for name in ("baseline", "attention"):
         preds_path = METRICS_DIR / f"{name}_test_predictions.json"

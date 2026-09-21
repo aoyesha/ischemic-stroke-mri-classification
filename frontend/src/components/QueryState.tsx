@@ -10,10 +10,6 @@ interface QueryStateProps<T> {
   loadingFallback?: ReactNode
 }
 
-/**
- * Centralizes the loading/error rendering every data-driven page needs, so
- * individual pages only handle their success case: `<QueryState {...query}>{(data) => ...}</QueryState>`.
- */
 export function QueryState<T>({
   isLoading,
   isError,

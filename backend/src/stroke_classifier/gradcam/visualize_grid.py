@@ -23,7 +23,7 @@ from stroke_classifier.gradcam.gradcam import GradCAM
 from stroke_classifier.models.cnn import build_attention_gated_cnn
 
 SMALL_LESION_MAX_PIXELS = 50
-DECISION_THRESHOLD = 0.5  # matches CONFIG.threshold.default_threshold
+DECISION_THRESHOLD = 0.5
 
 
 def render_panel(ax_row, image, heatmap, mask, title_prefix, probability, lesion_pixels):
@@ -57,9 +57,6 @@ def main() -> None:
     positive_indices = [i for i in range(len(test_ds)) if test_ds.labels[i] == 1]
     lesion_pixel_counts = np.array([int(test_ds.masks[i].astype(bool).sum()) for i in positive_indices])
 
-    # Get model probabilities for every lesion-present test slice up front
-    # (before any Grad-CAM hook is registered), so selection by
-    # confidence/correctness doesn't need a hook at all.
     probs = []
     with torch.no_grad():
         for i in positive_indices:

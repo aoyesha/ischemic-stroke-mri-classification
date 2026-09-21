@@ -2,21 +2,10 @@
 @import '@fontsource-variable/inter';
 @import '@fontsource/jetbrains-mono';
 
-/*
- * Design tokens ported from DESIGN.md ("Clinical Intelligence System").
- *
- * DESIGN.md's frontmatter `rounded` scale (sm/DEFAULT/md/lg/xl) and its prose
- * "Shapes" section (which calls 8px "rounded-md" and 12px "rounded-lg") don't
- * agree with each other. The frontmatter scale below is treated as the
- * source of truth; when building components, "8px standard" from the prose
- * means the bare `rounded` utility here, and "12px large container" means
- * `rounded-md`, not `-lg`.
- */
 @theme {
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
 
-  /* Core brand colors, named per DESIGN.md's prose (Brand & Style / Colors). */
   --color-navy: #0f172a;
   --color-navy-tint: #1e293b;
   --color-medical-blue: #3b82f6;
@@ -28,7 +17,6 @@
   --color-table-header: #f1f5f9;
   --color-row-hover: #f8fafc;
 
-  /* Material-3-style token set from DESIGN.md's frontmatter, for finer-grained cases. */
   --color-on-surface: #191c1e;
   --color-on-surface-variant: #45464d;
   --color-outline: #76777d;

@@ -46,10 +46,6 @@ const TABLE_PAGE_SIZE = 5
 const KDE_POINT_COUNT = 50
 const KDE_BANDWIDTH = 0.065
 
-/*
- * Produces a KDE-like probability-density shape from the real test
- * probabilities. No prediction values are fabricated.
- */
 function buildDistribution(
   records: PredictionRecord[],
 ): DistributionPoint[] {
@@ -437,9 +433,9 @@ export function Predictions() {
       </div>
 
       <div className="grid items-start gap-stack-md lg:grid-cols-[260px_minmax(0,1fr)]">
-        {/* LEFT COLUMN */}
+        {}
         <div className="space-y-stack-md">
-          {/* THRESHOLD CARD */}
+          {}
           <Card className="p-container-padding">
             <div className="flex items-center gap-stack-sm">
               <span className="text-on-surface-variant">
@@ -481,7 +477,7 @@ export function Predictions() {
             )}
           </Card>
 
-          {/* DISTRIBUTION CARD */}
+          {}
           <Card className="p-container-padding">
             <h2 className="text-lg font-semibold text-on-surface">
               Prediction Distribution
@@ -635,9 +631,9 @@ export function Predictions() {
           </Card>
         </div>
 
-        {/* SLICE DETAILS TABLE */}
+        {}
         <Card className="flex flex-col overflow-hidden p-0 lg:h-[465px]">
-          {/* TABLE TOP BAR */}
+          {}
           <div className="flex flex-col gap-stack-sm border-b border-stroke px-container-padding py-stack-md lg:flex-row lg:items-center lg:justify-between">
             <div className="flex items-center gap-stack-sm">
               <span className="text-on-surface-variant">
@@ -699,7 +695,7 @@ export function Predictions() {
             </div>
           </div>
 
-          {/* TABLE */}
+          {}
           <div className="flex-1 overflow-auto">
             <Table>
               <TableHeader>
@@ -739,7 +735,7 @@ export function Predictions() {
                         {String(record.slice_index).padStart(3, '0')}
                       </TableCell>
 
-                      {/* Probability */}
+                      {}
                       <TableCell>
                         <div className="flex min-w-28 items-center gap-stack-sm">
                           <span className="w-8 font-mono text-xs font-semibold text-on-surface">
@@ -761,7 +757,7 @@ export function Predictions() {
                         </div>
                       </TableCell>
 
-                      {/* Predicted */}
+                      {}
                       <TableCell>
                         <div className="inline-flex min-w-14 flex-col items-center gap-0.5">
                           <Badge variant={predicted === 1 ? 'error' : 'neutral'}>
@@ -776,7 +772,7 @@ export function Predictions() {
                         </div>
                       </TableCell>
 
-                      {/* Ground truth */}
+                      {}
                       <TableCell>
                         <Badge
                           variant={
@@ -787,12 +783,12 @@ export function Predictions() {
                         </Badge>
                       </TableCell>
 
-                      {/* Status */}
+                      {}
                       <TableCell className="text-center">
                         {correct ? <CorrectIcon /> : <IncorrectIcon />}
                       </TableCell>
 
-                      {/* Action */}
+                      {}
                       <TableCell className="text-center">
                         <a
                           href={`/mri-analysis?subject_id=${encodeURIComponent(
@@ -823,7 +819,7 @@ export function Predictions() {
             </Table>
           </div>
 
-          {/* PAGINATION */}
+          {}
           <div className="mt-auto flex min-h-12 flex-col gap-stack-sm border-t border-stroke bg-table-header px-container-padding py-stack-sm text-xs sm:flex-row sm:items-center sm:justify-between">
             <p className="text-on-surface-variant">
               Showing{' '}

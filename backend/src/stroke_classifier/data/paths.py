@@ -14,8 +14,8 @@ _SUBJECT_DIR_RE = re.compile(r"^sub-strokecase(\d{4})$")
 class SubjectCase:
     """Resolved on-disk paths for one subject's single session."""
 
-    subject_id: str          # e.g. "sub-strokecase0022"
-    session: str              # e.g. "ses-0001"
+    subject_id: str
+    session: str
     dwi_path: Path
     adc_path: Path
     flair_path: Path

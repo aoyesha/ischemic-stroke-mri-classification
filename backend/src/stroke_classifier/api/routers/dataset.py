@@ -22,4 +22,4 @@ def get_dataset_summary(state: AppState = Depends(get_state)) -> DatasetSummary:
         available_modalities=list(dataset_cfg.available_modalities),
         device=str(DEVICE),
         checkpoints={name: CheckpointMeta(**meta) for name, meta in state.checkpoint_metadata.items()},
-    )
+    )    

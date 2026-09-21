@@ -25,9 +25,9 @@ class SliceSample:
 
     subject_id: str
     slice_index: int
-    image: np.ndarray # float32, shape (H,W), normalized to [0,1]
-    mask: np.ndarray #uint8, shape (H,W), values in {0,1}
-    label: int # lesion present or absent
+    image: np.ndarray
+    mask: np.ndarray
+    label: int
 
 def min_max_normalize(slice_2d: np.ndarray, out_range: tuple[float, float] = (0.0, 1.0)) -> np.ndarray:
     """Min-max normalize a single slice to Out Range"""

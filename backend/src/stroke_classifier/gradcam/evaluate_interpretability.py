@@ -35,16 +35,8 @@ from stroke_classifier.gradcam.dice import gradcam_dice_percentile
 from stroke_classifier.gradcam.gradcam import GradCAM
 from stroke_classifier.models.cnn import build_attention_gated_cnn
 
-# Diagnostic bucket boundary for this analysis only -- NOT a manuscript
-# value. Used to test whether low Dice scores cluster on small/edge-of-
-# lesion slices (expected Grad-CAM behavior) rather than being a sign of
-# genuinely poor localization.
 SMALL_LESION_MAX_PIXELS = 50
 
-# Search range for the per-image "top N% of pixels" percentile threshold.
-# NOT a manuscript value -- this is a new parameter specific to the
-# percentile binarization approach, chosen to cover a reasonably wide,
-# fine-grained range of how much of each heatmap counts as "attended."
 PERCENT_SEARCH_RANGE = (0.1, 50.0)
 PERCENT_SEARCH_STEP = 0.1
 
@@ -129,7 +121,6 @@ def main() -> None:
 
     gradcam = GradCAM(model, model.conv_blocks[-1].attention_gate)
 
-    # ---- Percentile search on VALIDATION only, size-balanced objective ----
     val_positive_indices = [i for i in range(len(val_ds)) if val_ds.labels[i] == 1]
     print(
         f"Computing Grad-CAM heatmaps for {len(val_positive_indices)} lesion-present validation "
@@ -151,7 +142,6 @@ def main() -> None:
         f"  balanced mean Dice (equal-weight average of the two groups): {best_balanced_dice:.3f}"
     )
 
-    # ---- Final report on TEST at the fixed, validation-selected percentile ----
     test_positive_indices = [i for i in range(len(test_ds)) if test_ds.labels[i] == 1]
     print(f"Computing Grad-CAM heatmaps for {len(test_positive_indices)} lesion-present test slices...")
     test_heatmaps, test_masks = compute_heatmaps_and_masks(gradcam, test_ds, test_positive_indices)

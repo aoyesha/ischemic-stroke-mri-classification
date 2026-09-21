@@ -219,7 +219,7 @@ export function Dataset() {
         </button>
       </div>
 
-      {/* Overview cards */}
+      {}
       <div className="grid gap-stack-md lg:grid-cols-[1fr_1fr_2fr]">
         <StatTile value={summary.n_cases} label="Total Cases" />
 
@@ -272,7 +272,7 @@ export function Dataset() {
         </Card>
       </div>
 
-      {/* Split + integrity */}
+      {}
       <div className="grid gap-stack-md lg:grid-cols-[2fr_1fr]">
         <Card className="p-container-padding">
           <div className="flex items-center justify-between">
@@ -322,7 +322,7 @@ export function Dataset() {
         </Card>
       </div>
 
-      {/* Preview gallery */}
+      {}
       <Card className="overflow-hidden bg-navy p-container-padding">
         <div className="mb-stack-md flex items-center justify-between">
           <h2 className="text-lg font-semibold text-on-primary">
@@ -337,7 +337,7 @@ export function Dataset() {
         </div>
       </Card>
 
-      {/* Required manuscript/data note */}
+      {}
       <Card className="bg-table-header px-container-padding py-stack-md">
         <p className="text-sm leading-relaxed text-on-surface-variant">
           <span className="font-semibold text-on-surface">

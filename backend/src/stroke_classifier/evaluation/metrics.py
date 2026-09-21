@@ -35,11 +35,10 @@ def compute_metrics(labels: np.ndarray, probs: np.ndarray, threshold: float) -> 
 
     accuracy = accuracy_score(labels, preds)
     precision = precision_score(labels, preds, zero_division=0)
-    sensitivity = recall_score(labels, preds, zero_division=0)  # a.k.a. recall
+    sensitivity = recall_score(labels, preds, zero_division=0)
     specificity = tn / (tn + fp) if (tn + fp) > 0 else 0.0
     f1 = f1_score(labels, preds, zero_division=0)
 
-    # ROC-AUC and ROC curve need both classes present to be defined.
     if len(np.unique(labels)) > 1:
         roc_auc = roc_auc_score(labels, probs)
         fpr, tpr, _ = roc_curve(labels, probs)
@@ -94,8 +93,6 @@ def find_best_threshold(labels: np.ndarray, probs: np.ndarray) -> float:
 
 
 if __name__ == "__main__":
-    # Self-test with synthetic data -- no model or checkpoint needed. Just
-    # confirms the metric math and threshold search behave sensibly.
     rng = np.random.default_rng(0)
     labels = rng.integers(0, 2, size=200)
     probs = np.clip(labels * 0.6 + rng.normal(0, 0.25, size=200) + 0.2, 0, 1)

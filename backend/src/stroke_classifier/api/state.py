@@ -29,10 +29,6 @@ MODEL_NAMES: tuple[ModelName, ...] = ("baseline", "attention")
 
 
 def _target_layer(model_name: ModelName, model: StrokeCNN) -> torch.nn.Module:
-    # nn.ModuleList.__getitem__ is typed to return the generic nn.Module, so
-    # static checkers can't see that conv_blocks[-1] is actually a ConvBlock
-    # with a concrete .attention_gate/.conv -- cast rather than suppress the
-    # whole line.
     if model_name == "attention":
         return cast(torch.nn.Module, model.conv_blocks[-1].attention_gate)
     return cast(torch.nn.Module, model.conv_blocks[-1].conv)
@@ -70,9 +66,6 @@ class AppState:
             **{s: "test" for s in self.split.test_subjects},
         }
 
-        # Lesion-presence flag per subject -- reuses the same function
-        # splits.py uses internally for stratification, just called once
-        # here and cached instead of being recomputed per request.
         self.subject_lesion_flags: dict[str, bool] = {
             subject_id: subject_has_lesion(subject_id) for subject_id in discover_subjects()
         }
@@ -101,19 +94,8 @@ class AppState:
         self.interpretability: dict = _load_json(METRICS_DIR / "attention_gradcam_dice_test_final.json")
         self.gradcam_binarization_top_percent: float = self.interpretability["selected_top_percent"]
 
-        # subject_id -> {slice_index: SliceSample}, populated lazily on first
-        # access so the API doesn't pay the full-dataset preprocessing cost
-        # at startup.
         self._slice_cache: dict[str, dict[int, SliceSample]] = {}
 
-        # `self.models` and `self.gradcam` are shared, mutable objects (a
-        # GradCAM instance stashes intermediate activations/gradients on
-        # itself between its forward and backward pass). FastAPI runs sync
-        # route handlers in a thread pool, so two concurrent /api/predict
-        # or /api/gradcam requests can otherwise interleave on the same
-        # model and corrupt each other's in-flight state (observed as a
-        # spurious `'NoneType' object has no attribute 'mean'` in
-        # GradCAM.generate). Serialize all inference through this lock.
         self.inference_lock = threading.Lock()
 
     def subjects(self) -> list[str]:

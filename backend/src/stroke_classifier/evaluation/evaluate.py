@@ -76,12 +76,10 @@ def evaluate_model(model_name: str) -> dict:
 
     model = load_checkpoint(model_name)
 
-    # Threshold search happens on the VALIDATION split only (manuscript p.60-61).
     val_labels, val_probs = get_predictions(model, val_loader)
     best_threshold = find_best_threshold(val_labels, val_probs)
     print(f"[{model_name}] F1-optimal threshold (from validation): {best_threshold}")
 
-    # Final reported metrics come from the held-out TEST split.
     test_labels, test_probs = get_predictions(model, test_loader)
 
     default_metrics = compute_metrics(test_labels, test_probs, CONFIG.threshold.default_threshold)
@@ -98,12 +96,6 @@ def evaluate_model(model_name: str) -> dict:
     with open(results_path, "w") as f:
         json.dump(results, f, indent=2)
 
-    # Per-slice predictions, for the frontend's Predictions Details page
-    # (case ID, slice index, probability, predicted label at both
-    # thresholds, ground truth) -- get_predictions() above only returns
-    # flat label/prob arrays, so pair them back up with the dataset's
-    # parallel subject_id/slice_index arrays (same order, since the test
-    # DataLoader is built with shuffle=False).
     default_threshold = CONFIG.threshold.default_threshold
     predictions = [
         {

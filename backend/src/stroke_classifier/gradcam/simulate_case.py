@@ -25,7 +25,7 @@ import argparse
 import json
 
 import matplotlib
-matplotlib.use("Agg")  # this script only saves figures to disk, never displays them
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import torch
 from torch.utils.data import DataLoader
@@ -111,11 +111,6 @@ def main() -> None:
 
     print(f"=== Sample System Simulation: {args.subject} ===\n")
 
-    # ---- Stage 0: confirm this subject is actually in the TEST split ---
-    # simulate_case.py used to resolve any subject ID directly against the
-    # raw dataset with no regard for which split it belongs to -- silently
-    # allowing a train-split subject to be reported as a "held-out test
-    # case" walkthrough. Loud and explicit now: refuse unless told otherwise.
     split = make_patient_level_split()
     if args.subject in split.test_subjects:
         split_name = "test"
@@ -136,7 +131,6 @@ def main() -> None:
         print(f"      WARNING: proceeding anyway on a '{split_name}'-split subject (--allow-non-test set).")
     print()
 
-    # ---- Stage 1: load + preprocess ------------------------------------
     print("[1/5] Loading DWI volume and expert mask, extracting slices...")
     case = get_case(args.subject, root=RAW_DATA_DIR)
     print(f"      DWI present: {case.has_dwi} | mask present: {case.has_mask}")
@@ -159,9 +153,8 @@ def main() -> None:
     ground_truth = "lesion-present" if ground_truth_present else "lesion-absent"
     print(f"      Using slice {slice_index}: ground truth = {ground_truth} ({lesion_pixels}px)\n")
 
-    image_tensor = torch.from_numpy(sample.image).unsqueeze(0).float()  # (1, H, W)
+    image_tensor = torch.from_numpy(sample.image).unsqueeze(0).float()
 
-    # ---- Stage 2: both models' predictions ------------------------------
     print("[2/5] Loading trained checkpoints and running both models...")
     results: dict = {}
     for model_name in ("baseline", "attention"):
@@ -175,7 +168,6 @@ def main() -> None:
         )
     print()
 
-    # ---- Stage 3: threshold-based decision -------------------------------
     print("[3/5] Applying decision thresholds (default 0.5, and F1-optimal from validation)...")
     for model_name in ("baseline", "attention"):
         prob = results[model_name]["probability"]
@@ -189,14 +181,12 @@ def main() -> None:
         print(f"      {model_name:9s} @ {f1_threshold:.2f} threshold (F1-optimal): {f1_label}")
     print()
 
-    # ---- Stage 4: Grad-CAM (attention model only) -------------------------
     print("[4/5] Generating Grad-CAM heatmap (attention-gated model only --")
     print("      the baseline model has no Attention Gate for Grad-CAM to hook)...")
     gradcam = GradCAM(results["attention"]["model"], results["attention"]["model"].conv_blocks[-1].attention_gate)
     heatmap = gradcam.generate(image_tensor)
     print("      Heatmap generated and upsampled to 224x224.\n")
 
-    # ---- Stage 5: render + save the walkthrough figure ---------------------
     print("[5/5] Rendering the walkthrough figure...")
 
     fig, axes = plt.subplots(1, 3, figsize=(13, 4.7))

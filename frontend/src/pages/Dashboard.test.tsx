@@ -79,9 +79,6 @@ function record(
   }
 }
 
-// Mirrors the real API's ordering (long runs of the same ground truth) so
-// the test actually exercises the dashboard's present/absent mixing, not
-// just a pool that's already balanced.
 const PREDICTION_POOL = [
   record('sub-strokecase0002', 4, 0, 0.073),
   record('sub-strokecase0002', 5, 0, 0.319),
@@ -120,34 +117,27 @@ describe('Dashboard', () => {
       screen.getByRole('heading', { name: 'Ischemic Stroke Lesion Classification' }),
     ).toBeInTheDocument()
 
-    // Stat cards: real dataset/metrics numbers, not the mockup's fabricated 94.2%/0.978
     expect(screen.getByText('250')).toBeInTheDocument()
     expect(screen.getByText('1,464')).toBeInTheDocument()
-    expect(screen.getByText('444')).toBeInTheDocument() // lesion-positive: tp + fn
-    expect(screen.getByText('1,020')).toBeInTheDocument() // lesion-negative: tn + fp
+    expect(screen.getByText('444')).toBeInTheDocument()
+    expect(screen.getByText('1,020')).toBeInTheDocument()
     expect(screen.getByText('83.0%')).toBeInTheDocument()
     expect(screen.getByText('0.909')).toBeInTheDocument()
 
-    // Sample predictions table, not a "Recent Analysis Batch" that implies a persisted log
     expect(screen.getByText('Sample Test-Set Predictions')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'View All →' })).toHaveAttribute(
       'href',
       '/predictions',
     )
 
-    // Slice labels match the format used on the Predictions page
     expect(screen.getByText('S-004')).toBeInTheDocument()
 
-    // Real API rows arrive as long same-label runs; the dashboard should mix
-    // in present examples instead of showing an all-absent sample
     expect(screen.getByText('sub-strokecase0010')).toBeInTheDocument()
     expect(screen.getByText('sub-strokecase0011')).toBeInTheDocument()
 
-    // Only a handful of rows are shown, not the whole fetched pool
     expect(screen.queryByText('sub-strokecase0012')).not.toBeInTheDocument()
     expect(screen.queryByText('S-007')).not.toBeInTheDocument()
 
-    // Pipeline strip, kept close to the mockup
     expect(screen.getByText('Inference Pipeline Architecture')).toBeInTheDocument()
     expect(screen.getByText('AG-2D CNN')).toBeInTheDocument()
     expect(screen.getByText('Grad-CAM')).toBeInTheDocument()

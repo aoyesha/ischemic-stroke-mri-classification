@@ -84,7 +84,7 @@ def main() -> None:
     lesion_pixels = int(sample.mask.astype(bool).sum())
     print(f"Using slice index {slice_index} (label={sample.label}, lesion_pixels={lesion_pixels})")
 
-    image_tensor = torch.from_numpy(sample.image).unsqueeze(0).float()  # (1, H, W)
+    image_tensor = torch.from_numpy(sample.image).unsqueeze(0).float()
 
     gradcam = GradCAM(model, model.conv_blocks[-1].attention_gate)
     heatmap = gradcam.generate(image_tensor)

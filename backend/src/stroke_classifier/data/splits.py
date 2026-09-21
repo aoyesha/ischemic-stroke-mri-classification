@@ -44,7 +44,6 @@ def make_patient_level_split(root=RAW_DATA_DIR, seed: int | None = None) -> Data
 
     strata = [subject_has_lesion(s, root) for s in subjects]
 
-    # Step 1: carve off the test set.
     train_val_subjects, test_subjects, train_val_strata, _ = train_test_split(
         subjects,
         strata,
@@ -53,8 +52,6 @@ def make_patient_level_split(root=RAW_DATA_DIR, seed: int | None = None) -> Data
         random_state=seed,
     )
 
-    # Step 2: split the remainder into train/val, preserving the 80/10 ratio
-    # relative to the *original* 250 subjects (not the 90% remaining).
     val_fraction_of_remainder = split_cfg.val_fraction / (split_cfg.train_fraction + split_cfg.val_fraction)
     train_subjects, val_subjects = train_test_split(
         train_val_subjects,

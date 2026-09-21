@@ -15,7 +15,7 @@ from stroke_classifier.gradcam.dice import gradcam_dice_percentile
 
 router = APIRouter(prefix="/api", tags=["inference"])
 
-_OVERLAY_ALPHA = 0.45  # matches gradcam/visualize.py's matplotlib overlay alpha
+_OVERLAY_ALPHA = 0.45
 _MASK_OUTLINE_COLOR_BGR = (0, 255, 0)
 
 

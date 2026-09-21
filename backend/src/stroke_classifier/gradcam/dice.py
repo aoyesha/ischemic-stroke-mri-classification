@@ -11,12 +11,6 @@ from __future__ import annotations
 
 import numpy as np
 
-# NOTE: the manuscript excerpts referenced so far (p.14-15, p.58-59) don't
-# state an explicit numeric threshold for binarizing a Grad-CAM heatmap
-# before computing Dice against the expert mask. 0.5 (half of the normalized
-# [0, 1] heatmap range) is used as a documented, conservative default --
-# check the manuscript's interpretability/evaluation section for an explicit
-# value and update this constant if it specifies one.
 HEATMAP_BINARIZATION_THRESHOLD = 0.5
 
 

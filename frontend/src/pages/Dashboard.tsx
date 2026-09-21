@@ -34,12 +34,6 @@ function formatSlice(sliceIndex: number) {
   return `S-${String(sliceIndex).padStart(3, '0')}`
 }
 
-/**
- * The predictions API returns rows ordered by case/slice, so a plain first
- * page tends to be one long run of the same ground truth. Pick a mix of
- * present/absent examples (still real records, not fabricated) so the
- * dashboard sample actually represents the model's range.
- */
 function pickRepresentativeSample(
   records: PredictionRecord[],
   size: number,

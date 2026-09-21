@@ -39,12 +39,12 @@ class AttentionGate(nn.Module):
         self.global_pool = nn.AdaptiveAvgPool2d(1)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        theta_x = self.theta_x(x)                    # (B, F_int, H, W)
+        theta_x = self.theta_x(x)
 
-        g = self.global_pool(x)                       # (B, C, 1, 1) -- coarser-scale representation
-        phi_g = self.phi_g(g)                          # (B, F_int, 1, 1)
+        g = self.global_pool(x)
+        phi_g = self.phi_g(g)
 
-        combined = self.relu(theta_x + phi_g)          # broadcasts phi_g across H, W
-        attention = self.sigmoid(self.psi(combined))    # (B, 1, H, W)
+        combined = self.relu(theta_x + phi_g)
+        attention = self.sigmoid(self.psi(combined))
 
-        return x * attention                            # elementwise, broadcasts across channels
+        return x * attention
