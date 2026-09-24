@@ -54,6 +54,29 @@ class GradCamResponse(BaseModel):
     heatmap_mask_outline_png: str
 
 
+class BestSliceResponse(BaseModel):
+    """The single best-representative slice for a case (subject), plus the
+    rendered comparison figure -- backs the frontend's per-case "download
+    best slice" button. See gradcam.best_slice for what "best" means and
+    when the no-lesion fallback criterion applies.
+    """
+
+    subject_id: str
+    slice_index: int
+    selection_criterion: Literal["best_gradcam_overlap", "highest_probability_no_lesion"]
+    ground_truth: int
+    lesion_pixel_count: int
+    dice_score: float | None
+    binarization_top_percent: float
+    baseline_probability: float
+    attention_probability: float
+    default_threshold: float
+    f1_optimized_threshold: float
+    predicted_label_default: int
+    predicted_label_f1_optimized: int
+    figure_png: str
+
+
 class TrainingHistoryPoint(BaseModel):
     epoch: int
     train_loss: float

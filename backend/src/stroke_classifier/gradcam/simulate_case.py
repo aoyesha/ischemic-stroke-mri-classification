@@ -27,6 +27,7 @@ import json
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+import numpy as np
 import torch
 from torch.utils.data import DataLoader
 
@@ -84,6 +85,64 @@ def get_f1_threshold(model_name: str, model) -> float:
 
 def label_of(prob: float, threshold: float) -> str:
     return "lesion-present" if prob >= threshold else "lesion-absent"
+
+
+def render_simulation_figure(
+    *,
+    subject_id: str,
+    slice_index: int,
+    image: np.ndarray,
+    mask: np.ndarray,
+    heatmap: np.ndarray,
+    ground_truth_present: bool,
+    lesion_pixels: int,
+    baseline_probability: float,
+    baseline_label: str,
+    attention_probability: float,
+    attention_label: str,
+) -> "plt.Figure":
+    """Build the "system simulation" comparison figure: Input DWI Slice /
+    Grad-CAM heatmap overlay (attention-gated model) / Expert Mask outline,
+    with a header reporting both models' predictions against the ground
+    truth.
+
+    Pulled out of main() so this exact figure can also be produced by the
+    backend API (see AppState.find_best_slice() and the
+    /api/subjects/{subject_id}/best-slice route) without shelling out to
+    this script or duplicating the plotting code -- the CLI below and that
+    endpoint now both call this function, so they can never drift apart.
+    """
+
+    ground_truth = "lesion-present" if ground_truth_present else "lesion-absent"
+
+    fig, axes = plt.subplots(1, 3, figsize=(13, 4.7))
+    fig.subplots_adjust(top=0.80, bottom=0.06, wspace=0.08)
+
+    axes[0].imshow(image, cmap="gray")
+    axes[0].set_title("Input DWI Slice", fontsize=11)
+    axes[0].axis("off")
+
+    axes[1].imshow(image, cmap="gray")
+    axes[1].imshow(heatmap, cmap="jet", alpha=0.45)
+    axes[1].set_title("Grad-CAM — Attention-Gated Model", fontsize=11)
+    axes[1].axis("off")
+
+    axes[2].imshow(image, cmap="gray")
+    axes[2].contour(mask, colors="lime", linewidths=1.5, levels=[0.5])
+    axes[2].set_title(f"Expert Mask ({lesion_pixels}px)", fontsize=11)
+    axes[2].axis("off")
+
+    line1 = f"{subject_id}  ·  slice {slice_index}  ·  ground truth: {ground_truth} ({lesion_pixels}px)"
+    line2 = (
+        f"Baseline: P={baseline_probability:.3f} → {baseline_label}"
+        "        "
+        f"Attention-Gated: P={attention_probability:.3f} → {attention_label}"
+    )
+
+    fig.text(0.5, 0.94, line1, ha="center", va="top", fontsize=13, fontweight="bold")
+    fig.text(0.5, 0.885, line2, ha="center", va="top", fontsize=11.5)
+
+    return fig
 
 
 def main() -> None:
@@ -189,33 +248,19 @@ def main() -> None:
 
     print("[5/5] Rendering the walkthrough figure...")
 
-    fig, axes = plt.subplots(1, 3, figsize=(13, 4.7))
-    fig.subplots_adjust(top=0.80, bottom=0.06, wspace=0.08)
-
-    axes[0].imshow(sample.image, cmap="gray")
-    axes[0].set_title("Input DWI Slice", fontsize=11)
-    axes[0].axis("off")
-
-    axes[1].imshow(sample.image, cmap="gray")
-    axes[1].imshow(heatmap, cmap="jet", alpha=0.45)
-    axes[1].set_title("Grad-CAM — Attention-Gated Model", fontsize=11)
-    axes[1].axis("off")
-
-    axes[2].imshow(sample.image, cmap="gray")
-    axes[2].contour(sample.mask, colors="lime", linewidths=1.5, levels=[0.5])
-    axes[2].set_title(f"Expert Mask ({lesion_pixels}px)", fontsize=11)
-    axes[2].axis("off")
-
-    line1 = f"{args.subject}  ·  slice {slice_index}  ·  ground truth: {ground_truth} ({lesion_pixels}px)"
-
-    def model_line(name: str, display: str) -> str:
-        r = results[name]
-        return f"{display}: P={r['probability']:.3f} → {r['default_label']}"
-
-    line2 = model_line("baseline", "Baseline") + "        " + model_line("attention", "Attention-Gated")
-
-    fig.text(0.5, 0.94, line1, ha="center", va="top", fontsize=13, fontweight="bold")
-    fig.text(0.5, 0.885, line2, ha="center", va="top", fontsize=11.5)
+    fig = render_simulation_figure(
+        subject_id=args.subject,
+        slice_index=slice_index,
+        image=sample.image,
+        mask=sample.mask,
+        heatmap=heatmap,
+        ground_truth_present=ground_truth_present,
+        lesion_pixels=lesion_pixels,
+        baseline_probability=results["baseline"]["probability"],
+        baseline_label=results["baseline"]["default_label"],
+        attention_probability=results["attention"]["probability"],
+        attention_label=results["attention"]["default_label"],
+    )
 
     out_path = GRADCAM_DIR / f"simulation_{args.subject}_slice{slice_index}.png"
     fig.savefig(out_path, dpi=150, bbox_inches="tight")

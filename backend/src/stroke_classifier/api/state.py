@@ -12,8 +12,10 @@ from __future__ import annotations
 import csv
 import json
 import threading
+from dataclasses import dataclass
 from typing import cast
 
+import numpy as np
 import torch
 
 from stroke_classifier.api.schemas import ModelName, SplitName
@@ -22,10 +24,26 @@ from stroke_classifier.data.paths import discover_subjects, get_case
 from stroke_classifier.data.preprocessing import SliceSample, preprocess_case
 from stroke_classifier.data.splits import DatasetSplit, make_patient_level_split, subject_has_lesion
 from stroke_classifier.evaluation.evaluate import get_checkpoint_metadata, load_checkpoint
+from stroke_classifier.gradcam.best_slice import SliceScore, select_best_slice
+from stroke_classifier.gradcam.dice import gradcam_dice_percentile
 from stroke_classifier.gradcam.gradcam import GradCAM
 from stroke_classifier.models.cnn import StrokeCNN
 
 MODEL_NAMES: tuple[ModelName, ...] = ("baseline", "attention")
+
+
+@dataclass
+class BestSliceResult:
+    """Everything the /api/subjects/{subject_id}/best-slice route needs to
+    describe and render the chosen slice, produced by AppState.find_best_slice().
+    """
+
+    sample: SliceSample
+    selection_criterion: str
+    dice_score: float | None
+    heatmap: np.ndarray
+    baseline_probability: float
+    attention_probability: float
 
 
 def _target_layer(model_name: ModelName, model: StrokeCNN) -> torch.nn.Module:
@@ -122,6 +140,60 @@ class AppState:
         batch = image_tensor.unsqueeze(0).to(DEVICE)
         probability = model(batch).item()
         return probability
+
+    def find_best_slice(self, subject_id: str) -> BestSliceResult:
+        """Pick this subject's single best-representative slice for the
+        frontend's per-case "download best slice" feature (see
+        gradcam.best_slice.select_best_slice for the selection rule: best
+        Grad-CAM/expert-mask Dice among lesion-present slices, falling back
+        to highest probability if the case has none), and return everything
+        the API needs to describe and render it.
+
+        Raises KeyError for an unknown subject (propagated from
+        get_subject_slices) and ValueError if the subject has zero usable
+        slices at all.
+
+        Runs the whole scan under `inference_lock`: it drives the shared
+        models and the shared GradCAM instance through several
+        forward+backward passes, the same shared, mutable state
+        /api/predict and /api/gradcam already serialize access to.
+        """
+
+        slices = self.get_subject_slices(subject_id)
+        if not slices:
+            raise ValueError(f"No usable slices for subject: {subject_id}")
+
+        samples = sorted(slices.values(), key=lambda s: s.slice_index)
+        attention_gradcam = self.gradcam["attention"]
+
+        with self.inference_lock:
+            scores: list[SliceScore] = []
+            for sample in samples:
+                image_tensor = torch.from_numpy(sample.image).unsqueeze(0).float()
+                probability = self.predict("attention", image_tensor)
+                dice_score = None
+                if sample.label == 1:
+                    heatmap = attention_gradcam.generate(image_tensor)
+                    dice_score = gradcam_dice_percentile(
+                        heatmap, sample.mask, self.gradcam_binarization_top_percent
+                    )
+                scores.append(SliceScore(sample=sample, probability=probability, dice_score=dice_score))
+
+            chosen_sample, criterion, dice_score = select_best_slice(scores)
+
+            chosen_image_tensor = torch.from_numpy(chosen_sample.image).unsqueeze(0).float()
+            heatmap = attention_gradcam.generate(chosen_image_tensor)
+            attention_probability = self.predict("attention", chosen_image_tensor)
+            baseline_probability = self.predict("baseline", chosen_image_tensor)
+
+        return BestSliceResult(
+            sample=chosen_sample,
+            selection_criterion=criterion,
+            dice_score=dice_score,
+            heatmap=heatmap,
+            baseline_probability=baseline_probability,
+            attention_probability=attention_probability,
+        )
 
 
 app_state: AppState | None = None
