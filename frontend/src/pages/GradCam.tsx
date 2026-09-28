@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { useGradCam } from '../hooks/useGradCam'
+import { useBestSlice } from '../hooks/useBestSlice'
 import { useSubjects } from '../hooks/useSubjects'
 import { useSubjectSlices } from '../hooks/useSubjectSlices'
 import { usePreferredModel } from '../hooks/usePreferredModel'
-import type { ModelName, SliceSummary, Subject } from '../lib/api'
+import type { GradCamResponse, ModelName, SliceSummary, Subject } from '../lib/api'
 
 const IMAGE_DATA_PREFIX = 'data:image/png;base64,'
 const EMPTY_SUBJECTS: Subject[] = []
@@ -14,9 +15,121 @@ const MODEL_ARCHITECTURE: Record<ModelName, string> = {
   baseline: 'Baseline 2D CNN',
 }
 
+const DOWNLOAD_PANEL_SIZE = 420
+const DOWNLOAD_GAP = 24
+const DOWNLOAD_HEADER_HEIGHT = 64
+const DOWNLOAD_LABEL_HEIGHT = 28
+
 function splitTargetLayer(value: string): [path: string, detail?: string] {
   const match = /^(.+?)\s*\(([^)]+)\)$/.exec(value)
   return match ? [match[1] ?? value, match[2]] : [value, undefined]
+}
+
+function loadImage(base64: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image()
+    img.onload = () => resolve(img)
+    img.onerror = () => reject(new Error('Failed to load rendered slice image'))
+    img.src = `${IMAGE_DATA_PREFIX}${base64}`
+  })
+}
+
+/** Stitches the three currently rendered panels plus their key stats into a
+ * single presentation-ready PNG so it can be dropped straight into slides. */
+async function downloadRenderedResult(
+  result: GradCamResponse,
+  model: ModelName,
+  isBestSlice: boolean,
+) {
+  const [original, overlay, outline] = await Promise.all([
+    loadImage(result.original_image_png),
+    loadImage(result.heatmap_overlay_png),
+    loadImage(result.heatmap_mask_outline_png),
+  ])
+
+  const canvas = document.createElement('canvas')
+  canvas.width = DOWNLOAD_GAP * 4 + DOWNLOAD_PANEL_SIZE * 3
+  canvas.height =
+    DOWNLOAD_HEADER_HEIGHT + DOWNLOAD_LABEL_HEIGHT + DOWNLOAD_PANEL_SIZE + DOWNLOAD_GAP
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+
+  ctx.fillStyle = '#0b1220'
+  ctx.fillRect(0, 0, canvas.width, canvas.height)
+
+  ctx.fillStyle = '#f8fafc'
+  ctx.font = '600 20px Inter, sans-serif'
+  ctx.fillText(`Case ${result.subject_id} · Slice ${result.slice_index}${isBestSlice ? ' · Best slice' : ''}`, DOWNLOAD_GAP, 30)
+
+  ctx.font = '400 13px "JetBrains Mono", monospace'
+  ctx.fillStyle = '#cbd5e1'
+  const probabilityLabel = `Probability ${(result.probability * 100).toFixed(1)}% (${result.probability >= 0.5 ? 'ischemic' : 'non-ischemic'})`
+  const groundTruthLabel = `Ground truth: ${result.ground_truth === 1 ? 'Ischemic Stroke' : 'No Ischemic Stroke'}`
+  const diceLabel = `Dice: ${result.dice_score.toFixed(3)}`
+  const modelLabel = MODEL_ARCHITECTURE[model]
+  ctx.fillText(`${probabilityLabel}  ·  ${groundTruthLabel}  ·  ${diceLabel}  ·  ${modelLabel}`, DOWNLOAD_GAP, 52)
+
+  const panels: [HTMLImageElement, string][] = [
+    [original, 'Original DWI slice'],
+    [overlay, 'Grad-CAM heatmap'],
+    [outline, 'Heatmap + expert mask outline'],
+  ]
+
+  panels.forEach(([img, label], index) => {
+    const x = DOWNLOAD_GAP + index * (DOWNLOAD_PANEL_SIZE + DOWNLOAD_GAP)
+    const y = DOWNLOAD_HEADER_HEIGHT + DOWNLOAD_LABEL_HEIGHT
+    ctx.fillStyle = '#e2e8f0'
+    ctx.font = '600 13px Inter, sans-serif'
+    ctx.fillText(label, x, y - 8)
+    ctx.drawImage(img, x, y, DOWNLOAD_PANEL_SIZE, DOWNLOAD_PANEL_SIZE)
+  })
+
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
+  if (!blob) return
+
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  const suffix = isBestSlice ? '_best-slice' : ''
+  link.download = `${result.subject_id}_slice-${result.slice_index}_${model}${suffix}.png`
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  URL.revokeObjectURL(url)
+}
+
+function DownloadIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      className="h-4 w-4"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      viewBox="0 0 24 24"
+    >
+      <path d="M12 4v10" />
+      <path d="m8.5 10.5 3.5 3.5 3.5-3.5" />
+      <path d="M5 18h14" />
+    </svg>
+  )
+}
+
+function TargetIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      className="h-4 w-4"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      viewBox="0 0 24 24"
+    >
+      <circle cx="12" cy="12" r="8" />
+      <circle cx="12" cy="12" r="4" />
+      <circle cx="12" cy="12" r="0.5" fill="currentColor" />
+    </svg>
+  )
 }
 
 function StatCard({ label, value, detail }: { label: string; value: string; detail?: string }) {
@@ -56,13 +169,36 @@ export function GradCam() {
   const [selectedSubjectId, setSelectedSubjectId] = useState<string>()
   const [selectedSliceIndex, setSelectedSliceIndex] = useState<number>()
   const [model, setModel] = usePreferredModel()
+  const [isDownloading, setIsDownloading] = useState(false)
   const subjectsQuery = useSubjects()
   const subjects = subjectsQuery.data ?? EMPTY_SUBJECTS
   const slicesQuery = useSubjectSlices(selectedSubjectId)
   const slices = slicesQuery.data ?? EMPTY_SLICES
   const gradCamQuery = useGradCam(selectedSubjectId, selectedSliceIndex, model)
+  const bestSliceQuery = useBestSlice(selectedSubjectId)
   const selectedSlice = slices.find((slice) => slice.slice_index === selectedSliceIndex)
   const result = gradCamQuery.data
+  const bestSlice = bestSliceQuery.data
+  const isBestSliceSelected =
+    bestSlice !== undefined &&
+    bestSlice.subject_id === selectedSubjectId &&
+    bestSlice.slice_index === selectedSliceIndex
+
+  async function handleFindBestSlice() {
+    if (!selectedSubjectId) return
+    const { data } = await bestSliceQuery.refetch()
+    if (data) setSelectedSliceIndex(data.slice_index)
+  }
+
+  async function handleDownload() {
+    if (!result) return
+    setIsDownloading(true)
+    try {
+      await downloadRenderedResult(result, model, isBestSliceSelected)
+    } finally {
+      setIsDownloading(false)
+    }
+  }
 
   useEffect(() => {
     const firstSubject = subjects[0]
@@ -106,7 +242,7 @@ export function GradCam() {
               outline.
             </p>
           </div>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-4">
             <label className="grid gap-1.5 text-xs font-semibold text-on-surface">
               Case
               <select
@@ -156,6 +292,23 @@ export function GradCam() {
                 <option value="baseline">Baseline CNN</option>
               </select>
             </label>
+            <div className="grid gap-1.5 text-xs font-semibold text-on-surface">
+              <span>Presentation</span>
+              <button
+                aria-pressed={isBestSliceSelected}
+                className="inline-flex h-10 items-center justify-center gap-1.5 rounded border border-outline-variant bg-surface px-3 text-sm font-medium text-on-surface-variant shadow-sm transition hover:bg-app-bg disabled:cursor-not-allowed disabled:opacity-50 aria-pressed:border-secondary aria-pressed:text-secondary"
+                disabled={!selectedSubjectId || bestSliceQuery.isFetching}
+                onClick={handleFindBestSlice}
+                type="button"
+              >
+                <TargetIcon />
+                {bestSliceQuery.isFetching
+                  ? 'Finding…'
+                  : isBestSliceSelected
+                    ? 'Best slice ✓'
+                    : 'Best slice'}
+              </button>
+            </div>
           </div>
         </div>
         {subjectsQuery.isError && (
@@ -166,6 +319,11 @@ export function GradCam() {
         {slicesQuery.isError && (
           <p className="mt-4 text-sm text-error" role="alert">
             Unable to load slices for this case.
+          </p>
+        )}
+        {bestSliceQuery.isError && (
+          <p className="mt-4 text-sm text-error" role="alert">
+            Unable to find the best-representative slice for this case.
           </p>
         )}
       </header>
@@ -217,11 +375,22 @@ export function GradCam() {
                   All panels are generated from the current API response.
                 </p>
               </div>
-              {selectedSlice && (
-                <span className="font-mono text-xs text-on-surface-variant">
-                  {selectedSlice.lesion_pixel_count.toLocaleString()} expert-mask pixels
-                </span>
-              )}
+              <div className="flex items-center gap-3">
+                {selectedSlice && (
+                  <span className="font-mono text-xs text-on-surface-variant">
+                    {selectedSlice.lesion_pixel_count.toLocaleString()} expert-mask pixels
+                  </span>
+                )}
+                <button
+                  className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded border border-stroke bg-surface px-3 py-1.5 text-xs font-medium text-on-surface-variant shadow-sm transition hover:bg-app-bg disabled:cursor-not-allowed disabled:opacity-50"
+                  disabled={!result || isDownloading}
+                  onClick={handleDownload}
+                  type="button"
+                >
+                  <DownloadIcon />
+                  {isDownloading ? 'Preparing…' : 'Download'}
+                </button>
+              </div>
             </div>
             <div className="grid gap-5 md:grid-cols-3">
               <ImagePanel

@@ -47,6 +47,23 @@ export interface GradCamResponse {
   heatmap_mask_outline_png: string
 }
 
+export interface BestSliceResponse {
+  subject_id: string
+  slice_index: number
+  selection_criterion: 'best_gradcam_overlap' | 'highest_probability_no_lesion'
+  ground_truth: number
+  lesion_pixel_count: number
+  dice_score: number | null
+  binarization_top_percent: number
+  baseline_probability: number
+  attention_probability: number
+  default_threshold: number
+  f1_optimized_threshold: number
+  predicted_label_default: number
+  predicted_label_f1_optimized: number
+  figure_png: string
+}
+
 export interface RocPoint {
   fpr: number
   tpr: number
@@ -187,6 +204,10 @@ export function postPredict(body: PredictParams): Promise<PredictResponse> {
 
 export function fetchGradCam(params: GradCamParams): Promise<GradCamResponse> {
   return request<GradCamResponse>(`/api/gradcam?${toQueryString(params)}`)
+}
+
+export function fetchBestSlice(subjectId: string): Promise<BestSliceResponse> {
+  return request<BestSliceResponse>(`/api/subjects/${encodeURIComponent(subjectId)}/best-slice`)
 }
 
 export function fetchMetrics(model: ModelName): Promise<TestMetrics> {

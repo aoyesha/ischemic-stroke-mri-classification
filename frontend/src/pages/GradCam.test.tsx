@@ -14,7 +14,10 @@ vi.mock('../hooks/useSubjects', () => ({
 
 vi.mock('../hooks/useSubjectSlices', () => ({
   useSubjectSlices: () => ({
-    data: [{ slice_index: 12, label: 1, lesion_pixel_count: 184 }],
+    data: [
+      { slice_index: 12, label: 1, lesion_pixel_count: 184 },
+      { slice_index: 20, label: 0, lesion_pixel_count: 0 },
+    ],
     isLoading: false,
     isError: false,
   }),
@@ -46,9 +49,42 @@ vi.mock('../hooks/useGradCam', () => ({
   }),
 }))
 
+let bestSliceData: Record<string, unknown> | undefined
+
+const refetchBestSlice = vi.fn().mockImplementation(async () => {
+  bestSliceData = {
+    subject_id: 'sub-strokecase0022',
+    slice_index: 20,
+    selection_criterion: 'highest_probability_no_lesion',
+    ground_truth: 0,
+    lesion_pixel_count: 0,
+    dice_score: null,
+    binarization_top_percent: 1.1,
+    baseline_probability: 0.12,
+    attention_probability: 0.08,
+    default_threshold: 0.5,
+    f1_optimized_threshold: 0.4,
+    predicted_label_default: 0,
+    predicted_label_f1_optimized: 0,
+    figure_png: 'best-slice-figure',
+  }
+  return { data: bestSliceData }
+})
+
+vi.mock('../hooks/useBestSlice', () => ({
+  useBestSlice: () => ({
+    data: bestSliceData,
+    isFetching: false,
+    isError: false,
+    refetch: refetchBestSlice,
+  }),
+}))
+
 describe('GradCam', () => {
   beforeEach(() => {
     window.localStorage.clear()
+    bestSliceData = undefined
+    refetchBestSlice.mockClear()
   })
 
   it('presents API-backed comparison images and neutral per-slice metrics', () => {
@@ -87,5 +123,23 @@ describe('GradCam', () => {
     expect(screen.getByText('final convolutional layer')).toBeInTheDocument()
     expect(screen.queryByText('Attention-Gated 2D CNN')).not.toBeInTheDocument()
     expect(screen.queryByText('conv_blocks[-1].attention_gate')).not.toBeInTheDocument()
+  })
+
+  it('jumps to the backend-selected best slice and marks it as selected', async () => {
+    render(<GradCam />)
+
+    expect(screen.getByLabelText('Grad-CAM slice')).toHaveValue('12')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Best slice' }))
+
+    expect(refetchBestSlice).toHaveBeenCalledTimes(1)
+    expect(screen.getByLabelText('Grad-CAM slice')).toHaveValue('20')
+    expect(screen.getByRole('button', { name: 'Best slice ✓' })).toBeInTheDocument()
+  })
+
+  it('enables the download button once a rendered result is available', () => {
+    render(<GradCam />)
+
+    expect(screen.getByRole('button', { name: 'Download' })).toBeEnabled()
   })
 })
