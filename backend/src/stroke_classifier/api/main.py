@@ -12,7 +12,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from stroke_classifier.api import state as state_module
-from stroke_classifier.api.routers import dataset, inference, metrics, subjects
+from stroke_classifier.api.routers import dataset, inference, metrics, subjects, upload
 
 ALLOWED_ORIGINS = ["http://localhost:5173"]
 
@@ -45,6 +45,7 @@ app.include_router(subjects.router)
 app.include_router(inference.router)
 app.include_router(metrics.router)
 app.include_router(dataset.router)
+app.include_router(upload.router)
 
 
 @app.get("/api/health")

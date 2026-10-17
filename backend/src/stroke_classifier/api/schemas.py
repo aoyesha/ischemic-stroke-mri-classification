@@ -116,3 +116,53 @@ class DatasetSummary(BaseModel):
     available_modalities: list[str]
     device: str
     checkpoints: dict[ModelName, CheckpointMeta]
+
+
+# --- Upload of a user-supplied ISLES 2022 case (DWI volume + optional expert mask) ---
+
+
+class UploadSliceSummary(BaseModel):
+    slice_index: int
+    lesion_pixel_count: int | None  # None when no mask was uploaded
+    label: int | None  # None when no mask was uploaded
+    baseline_probability: float
+    attention_probability: float
+
+
+class UploadCaseResponse(BaseModel):
+    upload_id: str
+    has_mask: bool
+    n_total_slices: int
+    n_usable_slices: int
+    expires_in_seconds: int
+    default_threshold: float
+    f1_optimized_thresholds: dict[ModelName, float]
+    notice: str
+    warnings: list[str] = []
+    slices: list[UploadSliceSummary]
+
+
+class UploadPredictResponse(BaseModel):
+    upload_id: str
+    slice_index: int
+    model: ModelName
+    probability: float
+    ground_truth: int | None
+    default_threshold: float
+    f1_optimized_threshold: float
+    predicted_label_default: int
+    predicted_label_f1_optimized: int
+
+
+class UploadGradCamResponse(BaseModel):
+    upload_id: str
+    slice_index: int
+    model: ModelName
+    probability: float
+    ground_truth: int | None
+    dice_score: float | None
+    binarization_top_percent: float
+    target_layer: str
+    original_image_png: str
+    heatmap_overlay_png: str
+    heatmap_mask_outline_png: str | None  # None when no mask was uploaded
