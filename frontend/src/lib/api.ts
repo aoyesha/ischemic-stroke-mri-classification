@@ -159,6 +159,60 @@ export interface DatasetSummary {
   checkpoints: Record<ModelName, CheckpointMeta>
 }
 
+// Label fields are null when the case was uploaded without an expert mask.
+export interface UploadSliceSummary {
+  slice_index: number
+  lesion_pixel_count: number | null
+  label: number | null
+  baseline_probability: number
+  attention_probability: number
+}
+
+export interface UploadCaseResponse {
+  upload_id: string
+  has_mask: boolean
+  n_total_slices: number
+  n_usable_slices: number
+  expires_in_seconds: number
+  default_threshold: number
+  f1_optimized_thresholds: Record<ModelName, number>
+  notice: string
+  warnings: string[]
+  slices: UploadSliceSummary[]
+}
+
+export type UploadSliceParams = {
+  upload_id: string
+  slice_index: number
+  model: ModelName
+}
+
+export interface UploadPredictResponse {
+  upload_id: string
+  slice_index: number
+  model: ModelName
+  probability: number
+  ground_truth: number | null
+  default_threshold: number
+  f1_optimized_threshold: number
+  predicted_label_default: number
+  predicted_label_f1_optimized: number
+}
+
+export interface UploadGradCamResponse {
+  upload_id: string
+  slice_index: number
+  model: ModelName
+  probability: number
+  ground_truth: number | null
+  dice_score: number | null
+  binarization_top_percent: number
+  target_layer: string
+  original_image_png: string
+  heatmap_overlay_png: string
+  heatmap_mask_outline_png: string | null
+}
+
 export class ApiError extends Error {
   status: number
 
@@ -174,11 +228,35 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${baseUrl}${path}`, init)
 
   if (!response.ok) {
-    const detail = await response.text().catch(() => response.statusText)
-    throw new ApiError(response.status, detail || response.statusText)
+    throw new ApiError(response.status, await errorMessage(response))
   }
 
   return (await response.json()) as T
+}
+
+// FastAPI errors look like {"detail": "..."}; show that text, not the raw JSON.
+async function errorMessage(response: Response): Promise<string> {
+  const text = await response.text().catch(() => '')
+  try {
+    const body: unknown = JSON.parse(text)
+    if (
+      typeof body === 'object' &&
+      body !== null &&
+      'detail' in body &&
+      typeof body.detail === 'string'
+    ) {
+      return body.detail
+    }
+  } catch {
+    // Not JSON, fall back to the raw text.
+  }
+  return text || response.statusText
+}
+
+/** Retry only server/network errors; a 4xx (bad file, expired upload) won't fix itself. */
+export function retryUnlessClientError(failureCount: number, error: unknown): boolean {
+  const isClientError = error instanceof ApiError && error.status >= 400 && error.status < 500
+  return !isClientError && failureCount < 3
 }
 
 function toQueryString(params: Record<string, string | number>): string {
@@ -234,4 +312,36 @@ export function fetchPredictions(
 
 export function fetchDatasetSummary(): Promise<DatasetSummary> {
   return request<DatasetSummary>('/api/dataset/summary')
+}
+
+// No Content-Type header: the browser must set it so the multipart boundary is included.
+export function uploadCase(dwi: File, mask?: File): Promise<UploadCaseResponse> {
+  const body = new FormData()
+  body.append('dwi', dwi)
+  if (mask) body.append('mask', mask)
+  return request<UploadCaseResponse>('/api/upload/case', { method: 'POST', body })
+}
+
+export function fetchUploadPredict({
+  upload_id,
+  ...params
+}: UploadSliceParams): Promise<UploadPredictResponse> {
+  return request<UploadPredictResponse>(
+    `/api/upload/${encodeURIComponent(upload_id)}/predict?${toQueryString(params)}`,
+  )
+}
+
+export function fetchUploadGradCam({
+  upload_id,
+  ...params
+}: UploadSliceParams): Promise<UploadGradCamResponse> {
+  return request<UploadGradCamResponse>(
+    `/api/upload/${encodeURIComponent(upload_id)}/gradcam?${toQueryString(params)}`,
+  )
+}
+
+export function deleteUpload(uploadId: string): Promise<{ deleted: boolean }> {
+  return request<{ deleted: boolean }>(`/api/upload/${encodeURIComponent(uploadId)}`, {
+    method: 'DELETE',
+  })
 }
