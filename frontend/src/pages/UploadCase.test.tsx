@@ -143,6 +143,7 @@ describe('UploadCase', () => {
     render(<UploadCase />)
 
     expect(screen.queryByRole('form', { name: 'Upload case' })).not.toBeInTheDocument()
-    expect(screen.getByText(/62 of 73 slices/)).toBeInTheDocument()
+    expect(screen.getByText('Usable brain-tissue slices of 73')).toBeInTheDocument()
+    expect(screen.getByText('Research prototype, not for clinical use.')).toBeInTheDocument()
   })
 })

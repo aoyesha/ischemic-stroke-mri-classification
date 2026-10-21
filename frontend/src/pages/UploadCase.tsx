@@ -1,4 +1,5 @@
 import { UploadCaseForm } from '../components/UploadCaseForm'
+import { UploadCaseResults } from '../components/UploadCaseResults'
 import { useUploadCase } from '../hooks/useUploadCase'
 import { ApiError } from '../lib/api'
 
@@ -26,14 +27,7 @@ export function UploadCase() {
       </header>
 
       {result ? (
-        // Placeholder until the results view (U3) replaces it.
-        <section className="rounded-md border border-stroke bg-surface p-5 shadow-sm" role="status">
-          <h2 className="text-xl font-semibold tracking-tight text-on-surface">Case analyzed</h2>
-          <p className="mt-1 text-sm text-on-surface-variant">
-            {result.n_usable_slices} of {result.n_total_slices} slices are usable brain-tissue
-            slices.
-          </p>
-        </section>
+        <UploadCaseResults result={result} />
       ) : (
         <UploadCaseForm
           isSubmitting={uploadMutation.isPending}
