@@ -6,6 +6,7 @@ const NAV_ITEMS = [
   { to: '/mri-analysis', label: 'MRI Analysis' },
   { to: '/predictions', label: 'Predictions' },
   { to: '/gradcam', label: 'Grad-CAM' },
+  { to: '/upload', label: 'Upload Case' },
   { to: '/model-performance', label: 'Model Performance' },
   { to: '/dataset', label: 'Dataset' },
   { to: '/settings', label: 'Settings' },

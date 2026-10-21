@@ -5,6 +5,7 @@ import { Dashboard } from './pages/Dashboard'
 import { MriAnalysis } from './pages/MriAnalysis'
 import { Predictions } from './pages/Predictions'
 import { GradCam } from './pages/GradCam'
+import { UploadCase } from './pages/UploadCase'
 import { ModelPerformance } from './pages/ModelPerformance'
 import { Dataset } from './pages/Dataset'
 import { Settings } from './pages/Settings'
@@ -22,6 +23,7 @@ function App() {
             <Route path="mri-analysis" element={<MriAnalysis />} />
             <Route path="predictions" element={<Predictions />} />
             <Route path="gradcam" element={<GradCam />} />
+            <Route path="upload" element={<UploadCase />} />
             <Route path="model-performance" element={<ModelPerformance />} />
             <Route path="dataset" element={<Dataset />} />
             <Route path="settings" element={<Settings />} />
