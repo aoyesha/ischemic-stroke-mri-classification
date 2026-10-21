@@ -4,99 +4,14 @@ import { useBestSlice } from '../hooks/useBestSlice'
 import { useSubjects } from '../hooks/useSubjects'
 import { useSubjectSlices } from '../hooks/useSubjectSlices'
 import { usePreferredModel } from '../hooks/usePreferredModel'
-import type { GradCamResponse, ModelName, SliceSummary, Subject } from '../lib/api'
+import type { ModelName, SliceSummary, Subject } from '../lib/api'
+import { ImagePanel } from '../components/gradcam/ImagePanel'
+import { StatCard } from '../components/gradcam/StatCard'
+import { downloadRenderedResult } from '../lib/downloadRenderedResult'
+import { MODEL_ARCHITECTURE, splitTargetLayer } from '../lib/gradcamPresentation'
 
-const IMAGE_DATA_PREFIX = 'data:image/png;base64,'
 const EMPTY_SUBJECTS: Subject[] = []
 const EMPTY_SLICES: SliceSummary[] = []
-
-const MODEL_ARCHITECTURE: Record<ModelName, string> = {
-  attention: 'Attention-Gated 2D CNN',
-  baseline: 'Baseline 2D CNN',
-}
-
-const DOWNLOAD_PANEL_SIZE = 420
-const DOWNLOAD_GAP = 24
-const DOWNLOAD_HEADER_HEIGHT = 64
-const DOWNLOAD_LABEL_HEIGHT = 28
-
-function splitTargetLayer(value: string): [path: string, detail?: string] {
-  const match = /^(.+?)\s*\(([^)]+)\)$/.exec(value)
-  return match ? [match[1] ?? value, match[2]] : [value, undefined]
-}
-
-function loadImage(base64: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const img = new Image()
-    img.onload = () => resolve(img)
-    img.onerror = () => reject(new Error('Failed to load rendered slice image'))
-    img.src = `${IMAGE_DATA_PREFIX}${base64}`
-  })
-}
-
-/** Stitches the three currently rendered panels plus their key stats into a
- * single presentation-ready PNG so it can be dropped straight into slides. */
-async function downloadRenderedResult(
-  result: GradCamResponse,
-  model: ModelName,
-  isBestSlice: boolean,
-) {
-  const [original, overlay, outline] = await Promise.all([
-    loadImage(result.original_image_png),
-    loadImage(result.heatmap_overlay_png),
-    loadImage(result.heatmap_mask_outline_png),
-  ])
-
-  const canvas = document.createElement('canvas')
-  canvas.width = DOWNLOAD_GAP * 4 + DOWNLOAD_PANEL_SIZE * 3
-  canvas.height =
-    DOWNLOAD_HEADER_HEIGHT + DOWNLOAD_LABEL_HEIGHT + DOWNLOAD_PANEL_SIZE + DOWNLOAD_GAP
-  const ctx = canvas.getContext('2d')
-  if (!ctx) return
-
-  ctx.fillStyle = '#0b1220'
-  ctx.fillRect(0, 0, canvas.width, canvas.height)
-
-  ctx.fillStyle = '#f8fafc'
-  ctx.font = '600 20px Inter, sans-serif'
-  ctx.fillText(`Case ${result.subject_id} · Slice ${result.slice_index}${isBestSlice ? ' · Best slice' : ''}`, DOWNLOAD_GAP, 30)
-
-  ctx.font = '400 13px "JetBrains Mono", monospace'
-  ctx.fillStyle = '#cbd5e1'
-  const probabilityLabel = `Probability ${(result.probability * 100).toFixed(1)}% (${result.probability >= 0.5 ? 'ischemic' : 'non-ischemic'})`
-  const groundTruthLabel = `Ground truth: ${result.ground_truth === 1 ? 'Ischemic Stroke' : 'No Ischemic Stroke'}`
-  const diceLabel = `Dice: ${result.dice_score.toFixed(3)}`
-  const modelLabel = MODEL_ARCHITECTURE[model]
-  ctx.fillText(`${probabilityLabel}  ·  ${groundTruthLabel}  ·  ${diceLabel}  ·  ${modelLabel}`, DOWNLOAD_GAP, 52)
-
-  const panels: [HTMLImageElement, string][] = [
-    [original, 'Original DWI slice'],
-    [overlay, 'Grad-CAM heatmap'],
-    [outline, 'Heatmap + expert mask outline'],
-  ]
-
-  panels.forEach(([img, label], index) => {
-    const x = DOWNLOAD_GAP + index * (DOWNLOAD_PANEL_SIZE + DOWNLOAD_GAP)
-    const y = DOWNLOAD_HEADER_HEIGHT + DOWNLOAD_LABEL_HEIGHT
-    ctx.fillStyle = '#e2e8f0'
-    ctx.font = '600 13px Inter, sans-serif'
-    ctx.fillText(label, x, y - 8)
-    ctx.drawImage(img, x, y, DOWNLOAD_PANEL_SIZE, DOWNLOAD_PANEL_SIZE)
-  })
-
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
-  if (!blob) return
-
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  const suffix = isBestSlice ? '_best-slice' : ''
-  link.download = `${result.subject_id}_slice-${result.slice_index}_${model}${suffix}.png`
-  document.body.appendChild(link)
-  link.click()
-  link.remove()
-  URL.revokeObjectURL(url)
-}
 
 function DownloadIcon() {
   return (
@@ -132,39 +47,6 @@ function TargetIcon() {
   )
 }
 
-function StatCard({ label, value, detail }: { label: string; value: string; detail?: string }) {
-  return (
-    <section className="rounded-md border border-stroke bg-surface px-5 py-4 shadow-sm">
-      <p className="text-xs font-semibold uppercase tracking-[0.16em] text-on-surface-variant">
-        {label}
-      </p>
-      <div className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <p className="font-mono text-3xl font-semibold tracking-tighter text-on-surface">{value}</p>
-        {detail && <p className="text-sm font-medium text-on-surface-variant">{detail}</p>}
-      </div>
-    </section>
-  )
-}
-
-function ImagePanel({ title, alt, image }: { title: string; alt: string; image?: string }) {
-  return (
-    <section className="min-w-0">
-      <h2 className="mb-3 text-base font-semibold tracking-tight text-on-surface">{title}</h2>
-      <div className="aspect-square overflow-hidden rounded border border-outline-variant bg-[#0b1220]">
-        {image ? (
-          <img
-            alt={alt}
-            className="h-full w-full object-contain"
-            src={`${IMAGE_DATA_PREFIX}${image}`}
-          />
-        ) : (
-          <div className="h-full w-full animate-pulse bg-white/10" role="status" />
-        )}
-      </div>
-    </section>
-  )
-}
-
 export function GradCam() {
   const [selectedSubjectId, setSelectedSubjectId] = useState<string>()
   const [selectedSliceIndex, setSelectedSliceIndex] = useState<number>()
@@ -194,7 +76,18 @@ export function GradCam() {
     if (!result) return
     setIsDownloading(true)
     try {
-      await downloadRenderedResult(result, model, isBestSliceSelected)
+      await downloadRenderedResult({
+        title: `Case ${result.subject_id} · Slice ${result.slice_index}${isBestSliceSelected ? ' · Best slice' : ''}`,
+        filename: `${result.subject_id}_slice-${result.slice_index}_${model}${isBestSliceSelected ? '_best-slice' : ''}.png`,
+        model,
+        probability: result.probability,
+        threshold: 0.5,
+        groundTruth: result.ground_truth,
+        diceScore: result.dice_score,
+        originalImage: result.original_image_png,
+        overlayImage: result.heatmap_overlay_png,
+        outlineImage: result.heatmap_mask_outline_png,
+      })
     } finally {
       setIsDownloading(false)
     }

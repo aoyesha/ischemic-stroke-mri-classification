@@ -6,13 +6,33 @@ import { UploadCase } from './UploadCase'
 
 const mutation = vi.hoisted(() => ({
   mutate: vi.fn(),
+  reset: vi.fn(),
   isPending: false,
   error: null as unknown,
   data: undefined as UploadCaseResponse | undefined,
 }))
+const gradcam = vi.hoisted(() => ({ error: null as unknown }))
+const deletion = vi.hoisted(() => ({ mutateAsync: vi.fn() }))
+const cleanup = vi.hoisted(() => ({ bestEffortDeleteUpload: vi.fn() }))
+
+vi.mock('../lib/api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../lib/api')>()),
+  bestEffortDeleteUpload: cleanup.bestEffortDeleteUpload,
+}))
 
 vi.mock('../hooks/useUploadCase', () => ({
   useUploadCase: () => mutation,
+}))
+vi.mock('../hooks/useDeleteUpload', () => ({
+  useDeleteUpload: () => deletion,
+}))
+vi.mock('../hooks/useUploadGradCam', () => ({
+  useUploadGradCam: () => ({
+    data: undefined,
+    error: gradcam.error,
+    isError: Boolean(gradcam.error),
+    isPending: !gradcam.error,
+  }),
 }))
 
 function niftiFile(name: string, size = 1024): File {
@@ -25,12 +45,25 @@ const dwiInput = () => screen.getByLabelText(/DWI volume/, { selector: 'input' }
 const maskInput = () => screen.getByLabelText(/Expert lesion mask/, { selector: 'input' })
 const submitButton = () => screen.getByRole('button', { name: 'Analyze case' })
 
+const result: UploadCaseResponse = {
+  upload_id: 'abc', has_mask: false, n_total_slices: 73, n_usable_slices: 1,
+  expires_in_seconds: 900, default_threshold: 0.5,
+  f1_optimized_thresholds: { baseline: 0.52, attention: 0.65 },
+  notice: 'Research prototype', warnings: [],
+  slices: [{ slice_index: 42, lesion_pixel_count: null, label: null, baseline_probability: 0.3, attention_probability: 0.8 }],
+}
+
 describe('UploadCase', () => {
   beforeEach(() => {
     mutation.mutate.mockReset()
+    mutation.reset.mockReset()
     mutation.isPending = false
     mutation.error = null
     mutation.data = undefined
+    gradcam.error = null
+    deletion.mutateAsync.mockReset()
+    deletion.mutateAsync.mockResolvedValue({ deleted: true })
+    cleanup.bestEffortDeleteUpload.mockReset()
   })
 
   it('needs a DWI volume before it can submit, and sends the DWI with the optional mask', async () => {
@@ -111,11 +144,32 @@ describe('UploadCase', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(detail)
   })
 
+  it('clears an old backend error when the user changes a file', async () => {
+    mutation.error = new ApiError(422, 'The DWI and mask shapes do not match.')
+    const user = userEvent.setup()
+    const { rerender } = render(<UploadCase />)
+
+    expect(screen.getByRole('alert')).toHaveTextContent('shapes do not match')
+    await user.upload(dwiInput(), niftiFile('replacement_dwi.nii'))
+
+    expect(mutation.reset).toHaveBeenCalledOnce()
+    mutation.error = null
+    rerender(<UploadCase />)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
   it('explains a network failure', () => {
     mutation.error = new TypeError('Failed to fetch')
     render(<UploadCase />)
 
     expect(screen.getByRole('alert')).toHaveTextContent(/Could not reach the analysis service/)
+  })
+
+  it('shows the expiry message for a 404 upload endpoint response', () => {
+    mutation.error = new ApiError(404, 'Upload not found or expired')
+    render(<UploadCase />)
+
+    expect(screen.getByRole('alert')).toHaveTextContent('This upload expired. Please upload the case again.')
   })
 
   it('disables the form while the case is being analyzed', () => {
@@ -145,5 +199,91 @@ describe('UploadCase', () => {
     expect(screen.queryByRole('form', { name: 'Upload case' })).not.toBeInTheDocument()
     expect(screen.getByText('Usable brain-tissue slices of 73')).toBeInTheDocument()
     expect(screen.getByText('Research prototype, not for clinical use.')).toBeInTheDocument()
+  })
+
+  it('returns to the form with an expiry message when the viewer receives a 404', async () => {
+    mutation.data = result
+    gradcam.error = new ApiError(404, 'Upload not found or expired')
+    render(<UploadCase />)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('This upload expired. Please upload the case again.')
+    expect(screen.getByRole('form', { name: 'Upload case' })).toBeInTheDocument()
+    expect(mutation.reset).toHaveBeenCalledTimes(1)
+  })
+
+  it('deletes the upload before returning to the form with confirmation', async () => {
+    mutation.data = result
+    const user = userEvent.setup()
+    const { unmount } = render(<UploadCase />)
+
+    await user.click(screen.getByRole('button', { name: 'Delete upload' }))
+
+    expect(deletion.mutateAsync).toHaveBeenCalledWith('abc')
+    expect(await screen.findByRole('status')).toHaveTextContent('Upload deleted.')
+    expect(screen.getByRole('form', { name: 'Upload case' })).toBeInTheDocument()
+    expect(mutation.reset).toHaveBeenCalledOnce()
+    unmount()
+    expect(cleanup.bestEffortDeleteUpload).not.toHaveBeenCalled()
+  })
+
+  it('waits for deletion before showing the upload-another form', async () => {
+    mutation.data = result
+    let finishDelete!: (value: { deleted: boolean }) => void
+    deletion.mutateAsync.mockReturnValue(new Promise((resolve) => { finishDelete = resolve }))
+    const user = userEvent.setup()
+    render(<UploadCase />)
+
+    await user.click(screen.getByRole('button', { name: 'Upload another case' }))
+    expect(deletion.mutateAsync).toHaveBeenCalledWith('abc')
+    expect(screen.queryByRole('form', { name: 'Upload case' })).not.toBeInTheDocument()
+
+    finishDelete({ deleted: true })
+    expect(await screen.findByRole('form', { name: 'Upload case' })).toBeInTheDocument()
+    expect(screen.queryByText('Upload deleted.')).not.toBeInTheDocument()
+  })
+
+  it('handles a 404 from delete as expiry', async () => {
+    mutation.data = result
+    deletion.mutateAsync.mockRejectedValue(new ApiError(404, 'Upload not found or expired'))
+    const user = userEvent.setup()
+    render(<UploadCase />)
+
+    await user.click(screen.getByRole('button', { name: 'Delete upload' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('This upload expired. Please upload the case again.')
+    expect(screen.getByRole('form', { name: 'Upload case' })).toBeInTheDocument()
+  })
+
+  it('keeps the result available when deletion fails for another reason', async () => {
+    mutation.data = result
+    deletion.mutateAsync.mockRejectedValue(new ApiError(503, 'Service unavailable'))
+    const user = userEvent.setup()
+    render(<UploadCase />)
+
+    await user.click(screen.getByRole('button', { name: 'Delete upload' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Service unavailable')
+    expect(screen.getByRole('button', { name: 'Delete upload' })).toBeEnabled()
+    expect(mutation.reset).not.toHaveBeenCalled()
+  })
+
+  it('sends quiet best-effort cleanup on pagehide and unmount', () => {
+    mutation.data = result
+    const { unmount } = render(<UploadCase />)
+
+    window.dispatchEvent(new Event('pagehide'))
+    expect(cleanup.bestEffortDeleteUpload).toHaveBeenCalledWith('abc')
+
+    unmount()
+    expect(cleanup.bestEffortDeleteUpload).toHaveBeenCalledTimes(1)
+  })
+
+  it('cleans up the active upload when the route unmounts', () => {
+    mutation.data = result
+    const { unmount } = render(<UploadCase />)
+
+    unmount()
+
+    expect(cleanup.bestEffortDeleteUpload).toHaveBeenCalledWith('abc')
   })
 })

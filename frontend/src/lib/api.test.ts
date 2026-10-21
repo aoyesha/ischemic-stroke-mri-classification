@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   ApiError,
+  bestEffortDeleteUpload,
   deleteUpload,
   fetchSubjects,
   fetchUploadGradCam,
@@ -99,6 +100,19 @@ describe('API client', () => {
     expect(error).toBeInstanceOf(ApiError)
     expect((error as ApiError).status).toBe(422)
     expect((error as ApiError).message).toBe(detail)
+  })
+
+  it('attempts an unload-safe DELETE and ignores a transport failure', async () => {
+    vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:8000')
+    const fetchMock = vi.fn().mockRejectedValue(new TypeError('Network closed'))
+    vi.stubGlobal('fetch', fetchMock)
+
+    expect(() => bestEffortDeleteUpload('case/one')).not.toThrow()
+    expect(fetchMock).toHaveBeenCalledWith('http://localhost:8000/api/upload/case%2Fone', {
+      method: 'DELETE',
+      keepalive: true,
+    })
+    await Promise.resolve()
   })
 
   it('falls back to the raw body when the error is not FastAPI JSON', async () => {

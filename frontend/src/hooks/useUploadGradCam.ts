@@ -15,6 +15,8 @@ export function useUploadGradCam(
         model: model as ModelName,
       }),
     enabled: uploadId !== undefined && sliceIndex !== undefined && model !== undefined,
+    staleTime: 5 * 60 * 1000,
+    gcTime: 15 * 60 * 1000,
     retry: retryUnlessClientError,
   })
 }

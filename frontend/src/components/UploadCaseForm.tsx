@@ -71,11 +71,17 @@ function FileField({ id, label, hint, required, file, error, disabled, onChange 
 
 interface UploadCaseFormProps {
   onSubmit: (files: { dwi: File; mask?: File }) => void
+  onFilesChange?: () => void
   isSubmitting: boolean
   submitError?: string
 }
 
-export function UploadCaseForm({ onSubmit, isSubmitting, submitError }: UploadCaseFormProps) {
+export function UploadCaseForm({
+  onSubmit,
+  onFilesChange,
+  isSubmitting,
+  submitError,
+}: UploadCaseFormProps) {
   const [dwi, setDwi] = useState<File>()
   const [mask, setMask] = useState<File>()
 
@@ -119,7 +125,10 @@ export function UploadCaseForm({ onSubmit, isSubmitting, submitError }: UploadCa
         hint="The skull-stripped DWI volume, e.g. sub-strokecaseXXXX_ses-0001_dwi.nii.gz"
         id="upload-dwi"
         label="DWI volume"
-        onChange={setDwi}
+        onChange={(file) => {
+          setDwi(file)
+          onFilesChange?.()
+        }}
         required
       />
       <FileField
@@ -129,7 +138,10 @@ export function UploadCaseForm({ onSubmit, isSubmitting, submitError }: UploadCa
         hint="The expert lesion mask of the same case, e.g. sub-strokecaseXXXX_ses-0001_msk.nii.gz. Without it, ground truth and Dice are not shown."
         id="upload-mask"
         label="Expert lesion mask"
-        onChange={setMask}
+        onChange={(file) => {
+          setMask(file)
+          onFilesChange?.()
+        }}
       />
 
       {submitError && (

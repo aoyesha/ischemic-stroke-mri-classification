@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { usePreferredModel } from '../hooks/usePreferredModel'
 import type { ModelName, UploadCaseResponse, UploadSliceSummary } from '../lib/api'
 import { Badge } from './ui/Badge'
 import { StatTile } from './ui/StatTile'
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/Table'
 import { ThresholdSlider, type ThresholdMode } from './ui/ThresholdSlider'
+import { UploadSliceViewer } from './UploadSliceViewer'
 
 const MODEL_LABELS: Record<ModelName, string> = {
   attention: 'Attention-Gated 2D CNN',
@@ -45,9 +45,26 @@ function ProbabilityBar({ probability, predicted }: { probability: number; predi
   )
 }
 
-export function UploadCaseResults({ result }: { result: UploadCaseResponse }) {
+type UploadCaseResultsProps = {
+  result: UploadCaseResponse
+  onExpired: () => void
+  onDelete: () => void
+  onUploadAnother: () => void
+  isDeleting: boolean
+  deleteError?: string
+}
+
+function inactivityPeriod(seconds: number): string {
+  if (seconds % 60 === 0) {
+    const minutes = seconds / 60
+    return `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`
+  }
+  return `${seconds} ${seconds === 1 ? 'second' : 'seconds'}`
+}
+
+export function UploadCaseResults({ result, onExpired, onDelete, onUploadAnother, isDeleting, deleteError }: UploadCaseResultsProps) {
   const { has_mask: hasMask, slices } = result
-  const [model, setModel] = usePreferredModel()
+  const [model, setModel] = useState<ModelName>('attention')
   const [thresholdMode, setThresholdMode] = useState<ThresholdMode>('default')
   const [threshold, setThreshold] = useState(result.default_threshold)
   const [selectedSliceIndex, setSelectedSliceIndex] = useState(() =>
@@ -85,6 +102,29 @@ export function UploadCaseResults({ result }: { result: UploadCaseResponse }) {
       >
         {result.notice}
       </p>
+
+      <div className="flex flex-wrap items-center gap-3">
+        <button
+          className="rounded border border-error/40 bg-surface px-4 py-2 text-sm font-medium text-error transition hover:bg-error-container disabled:opacity-50"
+          disabled={isDeleting}
+          onClick={onDelete}
+          type="button"
+        >
+          Delete upload
+        </button>
+        <span className="text-xs text-on-surface-variant">
+          Kept in memory for up to {inactivityPeriod(result.expires_in_seconds)} of inactivity
+        </span>
+        <button
+          className="rounded border border-stroke bg-surface px-4 py-2 text-sm font-medium text-on-surface transition hover:bg-app-bg disabled:opacity-50"
+          disabled={isDeleting}
+          onClick={onUploadAnother}
+          type="button"
+        >
+          Upload another case
+        </button>
+      </div>
+      {deleteError && <p role="alert" className="text-sm text-error">{deleteError}</p>}
 
       {result.warnings.length > 0 && (
         <section
@@ -179,36 +219,14 @@ export function UploadCaseResults({ result }: { result: UploadCaseResponse }) {
               Highest probability
             </button>
           </div>
-          <dl className="mt-4 grid gap-4 sm:grid-cols-3">
-            <div>
-              <dt className="text-xs text-on-surface-variant">Lesion probability</dt>
-              <dd className="mt-1 font-mono text-2xl font-semibold text-on-surface">
-                {probabilityOf(selectedSlice, model).toFixed(3)}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs text-on-surface-variant">
-                Prediction at {threshold.toFixed(2)}
-              </dt>
-              <dd className="mt-1">
-                <Badge
-                  variant={probabilityOf(selectedSlice, model) >= threshold ? 'error' : 'neutral'}
-                >
-                  {labelText(probabilityOf(selectedSlice, model) >= threshold ? 1 : 0)}
-                </Badge>
-              </dd>
-            </div>
-            {hasMask && selectedSlice.label !== null && (
-              <div>
-                <dt className="text-xs text-on-surface-variant">Ground truth (expert mask)</dt>
-                <dd className="mt-1">
-                  <Badge variant={selectedSlice.label === 1 ? 'error' : 'neutral'}>
-                    {labelText(selectedSlice.label)}
-                  </Badge>
-                </dd>
-              </div>
-            )}
-          </dl>
+          <UploadSliceViewer
+            uploadId={result.upload_id}
+            sliceIndex={selectedSlice.slice_index}
+            model={model}
+            hasMask={hasMask}
+            threshold={threshold}
+            onExpired={onExpired}
+          />
         </section>
       )}
 
