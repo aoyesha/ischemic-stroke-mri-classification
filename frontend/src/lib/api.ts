@@ -345,3 +345,15 @@ export function deleteUpload(uploadId: string): Promise<{ deleted: boolean }> {
     method: 'DELETE',
   })
 }
+
+export function bestEffortDeleteUpload(uploadId: string): void {
+  try {
+    const baseUrl = import.meta.env.VITE_API_BASE_URL || ''
+    void fetch(`${baseUrl}/api/upload/${encodeURIComponent(uploadId)}`, {
+      method: 'DELETE',
+      keepalive: true,
+    }).catch(() => {})
+  } catch {
+    // The server's expiry window handles cleanup if the page is already closing.
+  }
+}

@@ -1,32 +1,34 @@
-# React + TypeScript + Vite
+# IschemicAI frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+React and Vite interface for the ischemic stroke MRI classifier. Run the
+[FastAPI backend](../backend/README.md) on port 8000 before starting the frontend:
 
-Currently, two official plugins are available:
-
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+npm install
+npm run dev
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Open `http://localhost:5173`. Vite forwards `/api` requests to the backend.
+Run `npm run lint`, `npm test`, and `npm run build` before submitting changes.
+
+## Uploading a case
+
+On **Upload Case**, select the skull-stripped DWI NIfTI volume from an ISLES
+2022 case (`..._dwi.nii` or `.nii.gz`). Optionally select the matching expert
+lesion mask (`..._msk.nii` or `.nii.gz`) from the same case. Each file must be
+50 MB or smaller. If the dataset unpacked a `.nii` directory, choose the NIfTI
+file _inside_ that directory. The **Grad-CAM** case picker lists each subject's
+train, validation, or test split. Only test-split cases are held-out evaluations;
+results for train or validation cases are not independent test results.
+
+The results page shows predictions for usable slices and Grad-CAM for the
+selected slice. With a mask, it also shows ground truth, Dice, and a mask
+outline. Without one, those measures are unavailable. The backend warns when
+an uploaded volume looks unlike the skull-stripped DWI data used to train the
+models. This is a research prototype, not a clinical diagnostic tool.
+
+Uploads remain in backend memory only. They expire after 15 minutes of
+inactivity and may be evicted earlier when the server reaches its upload
+limit. **Delete upload** removes the current case immediately; **Upload another
+case** deletes it before showing the form. The page also attempts cleanup on
+navigation or tab close. If an upload expires, upload the case again.

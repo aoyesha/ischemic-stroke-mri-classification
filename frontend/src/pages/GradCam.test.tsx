@@ -3,6 +3,9 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { GradCam } from './GradCam'
 import type { ModelName } from '../lib/api'
+import { downloadRenderedResult } from '../lib/downloadRenderedResult'
+
+vi.mock('../lib/downloadRenderedResult', () => ({ downloadRenderedResult: vi.fn() }))
 
 vi.mock('../hooks/useSubjects', () => ({
   useSubjects: () => ({
@@ -141,5 +144,15 @@ describe('GradCam', () => {
     render(<GradCam />)
 
     expect(screen.getByRole('button', { name: 'Download' })).toBeEnabled()
+  })
+
+  it('keeps the existing case title and download filename', async () => {
+    render(<GradCam />)
+    await userEvent.click(screen.getByRole('button', { name: 'Download' }))
+
+    expect(downloadRenderedResult).toHaveBeenCalledWith(expect.objectContaining({
+      title: 'Case sub-strokecase0022 · Slice 12',
+      filename: 'sub-strokecase0022_slice-12_attention.png',
+    }))
   })
 })
