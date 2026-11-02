@@ -4,7 +4,6 @@ import { ApiError, type ModelName } from '../lib/api'
 import { downloadRenderedResult } from '../lib/downloadRenderedResult'
 import { MODEL_ARCHITECTURE, splitTargetLayer } from '../lib/gradcamPresentation'
 import { ImagePanel } from './gradcam/ImagePanel'
-import { StatCard } from './gradcam/StatCard'
 
 type UploadSliceViewerProps = {
   uploadId: string
@@ -13,6 +12,16 @@ type UploadSliceViewerProps = {
   hasMask: boolean
   threshold: number
   onExpired: () => void
+}
+
+function SliceMetric({ label, value, detail }: { label: string; value: string; detail?: string }) {
+  return (
+    <div className="min-w-0 border-t border-stroke pt-4">
+      <dt className="text-sm text-on-surface-variant">{label}</dt>
+      <dd className="mt-2 break-words text-xl font-semibold text-on-surface">{value}</dd>
+      {detail && <dd className="mt-1 text-xs text-on-surface-variant">{detail}</dd>}
+    </div>
+  )
 }
 
 export function UploadSliceViewer({
@@ -85,10 +94,10 @@ export function UploadSliceViewer({
   return (
     <div className="mt-6 space-y-5">
       {loading ? (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
           {Array.from({ length: hasMask ? 4 : 2 }, (_, index) => (
             <div
-              className="h-24 animate-pulse rounded-md border border-stroke bg-app-bg"
+              className="h-24 animate-pulse border-t border-stroke bg-app-bg/40"
               role="status"
               aria-label="Loading slice statistics"
               key={index}
@@ -96,19 +105,19 @@ export function UploadSliceViewer({
           ))}
         </div>
       ) : (
-        <div className="grid gap-px overflow-hidden rounded-xl border border-stroke bg-stroke sm:grid-cols-2">
-          <StatCard
+        <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
+          <SliceMetric
             label="Prediction probability"
             value={`${(result!.probability * 100).toFixed(1)}%`}
           />
-          <StatCard
+          <SliceMetric
             label="Predicted label"
             value={result!.probability >= threshold ? 'Ischemic Stroke' : 'No Ischemic Stroke'}
             detail={`at ${threshold.toFixed(2)} threshold`}
           />
           {hasMask && (
             <>
-              <StatCard
+              <SliceMetric
                 label="Ground truth"
                 value={
                   result!.ground_truth === null
@@ -118,17 +127,17 @@ export function UploadSliceViewer({
                       : 'No Ischemic Stroke'
                 }
               />
-              <StatCard
+              <SliceMetric
                 label="Dice coefficient"
                 value={result!.dice_score === null ? '—' : result!.dice_score.toFixed(3)}
                 detail={`Top ${result!.binarization_top_percent}% heatmap pixels`}
               />
             </>
           )}
-        </div>
+        </dl>
       )}
 
-      <section className="glass-panel rounded-md border border-stroke bg-surface p-5 shadow-sm">
+      <section className="border-t border-stroke pt-6">
         <div className="mb-5 flex flex-wrap items-end justify-between gap-3 border-b border-stroke pb-4">
           <div>
             <p className="text-xs font-semibold normal-case tracking-normal text-secondary">
@@ -173,7 +182,7 @@ export function UploadSliceViewer({
         )}
       </section>
 
-      <section className="glass-panel rounded-md border border-stroke bg-surface px-5 py-4 shadow-sm">
+      <section className="border-t border-stroke pt-6">
         <p className="border-b border-stroke pb-3 text-xs font-semibold normal-case tracking-normal text-on-surface-variant">
           Analysis parameters
         </p>

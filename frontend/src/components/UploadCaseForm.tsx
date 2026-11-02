@@ -100,12 +100,8 @@ export function UploadCaseForm({
   }
 
   return (
-    <form
-      aria-label="Upload case"
-      className="glass-panel space-y-6 rounded-xl border border-stroke bg-surface p-6"
-      onSubmit={handleSubmit}
-    >
-      <div className="border-b border-stroke pb-4">
+    <form aria-label="Upload case" className="space-y-7" onSubmit={handleSubmit}>
+      <div className="border-b border-stroke pb-5">
         <p className="text-xs font-semibold normal-case tracking-normal text-secondary">
           ISLES 2022 case
         </p>
@@ -118,8 +114,8 @@ export function UploadCaseForm({
         </p>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2 lg:gap-0">
-        <div className="lg:pr-6">
+      <div className="grid gap-7 py-1 lg:grid-cols-2 lg:gap-0">
+        <div className="lg:pr-8">
           <FileField
             disabled={isSubmitting}
             error={dwiError}
@@ -134,7 +130,7 @@ export function UploadCaseForm({
             required
           />
         </div>
-        <div className="border-t border-stroke pt-6 lg:border-l lg:border-t-0 lg:py-0 lg:pl-6">
+        <div className="border-t border-stroke pt-7 lg:border-l lg:border-t-0 lg:py-0 lg:pl-8">
           <FileField
             disabled={isSubmitting}
             error={maskError}
@@ -159,7 +155,7 @@ export function UploadCaseForm({
         </p>
       )}
 
-      <div className="flex flex-wrap items-center gap-3 border-t border-stroke pt-4">
+      <div className="flex flex-wrap items-center gap-3 border-t border-stroke pt-5">
         <button
           className="inline-flex h-10 items-center justify-center rounded-lg bg-secondary px-5 text-sm font-medium text-on-secondary transition-colors hover:bg-medical-blue disabled:cursor-not-allowed disabled:opacity-50"
           disabled={!canSubmit}

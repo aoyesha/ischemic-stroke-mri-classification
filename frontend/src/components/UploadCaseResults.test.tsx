@@ -57,11 +57,17 @@ const rowFor = (sliceIndex: number) =>
   rows().find((row) => within(row).queryByRole('button', { name: `Slice ${sliceIndex}` }))!
 const selectedSlice = () => screen.getByRole('region', { name: 'Selected slice' })
 
-function renderResults(result: UploadCaseResponse) {
+function renderResults(result: UploadCaseResponse, onDelete = vi.fn(), onUploadAnother = vi.fn()) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
-      <UploadCaseResults onExpired={vi.fn()} onDelete={vi.fn()} onUploadAnother={vi.fn()} isDeleting={false} result={result} />
+      <UploadCaseResults
+        onExpired={vi.fn()}
+        onDelete={onDelete}
+        onUploadAnother={onUploadAnother}
+        isDeleting={false}
+        result={result}
+      />
     </QueryClientProvider>,
   )
 }
@@ -137,6 +143,21 @@ describe('UploadCaseResults', () => {
     expect(selectedSlice()).toHaveTextContent('Slice 30')
   })
 
+  it('selects a usable slice from the dropdown', async () => {
+    const user = userEvent.setup()
+    renderResults(withMask)
+
+    await user.click(screen.getByRole('combobox', { name: 'Select slice' }))
+    await user.click(screen.getByRole('option', { name: 'Slice 10' }))
+
+    expect(selectedSlice()).toHaveTextContent('Slice 10 · Attention-Gated 2D CNN')
+    expect(screen.getByRole('combobox', { name: 'Select slice' })).toHaveTextContent('Slice 10')
+    expect(within(rowFor(10)).getByRole('button', { name: 'Slice 10' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+  })
+
   it('recomputes predictions locally when the model or threshold changes', async () => {
     const user = userEvent.setup()
     renderResults(withMask)
@@ -159,22 +180,85 @@ describe('UploadCaseResults', () => {
 
     expect(screen.getByRole('button', { name: 'Delete upload' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Upload another case' })).toBeInTheDocument()
-    expect(screen.getByText('Kept in memory for up to 10 minutes of inactivity')).toBeInTheDocument()
+    expect(
+      screen.getByText('Kept in memory for up to 10 minutes of inactivity'),
+    ).toBeInTheDocument()
+  })
+
+  it('requires confirmation before deleting an upload', async () => {
+    const user = userEvent.setup()
+    const onDelete = vi.fn()
+    renderResults(withMask, onDelete)
+
+    await user.click(screen.getByRole('button', { name: 'Delete upload' }))
+    expect(screen.getByRole('alertdialog', { name: 'Delete upload?' })).toBeInTheDocument()
+    expect(onDelete).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(onDelete).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole('button', { name: 'Delete upload' }))
+    await user.click(screen.getByRole('button', { name: 'Confirm delete' }))
+    expect(onDelete).toHaveBeenCalledOnce()
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+  })
+
+  it('dismisses delete confirmation with Escape', async () => {
+    const user = userEvent.setup()
+    const onDelete = vi.fn()
+    renderResults(withMask, onDelete)
+
+    await user.click(screen.getByRole('button', { name: 'Delete upload' }))
+    await user.keyboard('{Escape}')
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(onDelete).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Delete upload' })).toHaveFocus()
+  })
+
+  it('requires confirmation before replacing the current upload', async () => {
+    const user = userEvent.setup()
+    const onUploadAnother = vi.fn()
+    renderResults(withMask, vi.fn(), onUploadAnother)
+
+    await user.click(screen.getByRole('button', { name: 'Upload another case' }))
+    expect(screen.getByRole('alertdialog', { name: 'Upload another case?' })).toBeInTheDocument()
+    expect(onUploadAnother).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(onUploadAnother).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole('button', { name: 'Upload another case' }))
+    await user.click(screen.getByRole('button', { name: 'Continue to upload' }))
+    expect(onUploadAnother).toHaveBeenCalledOnce()
   })
 
   it('passes the selected slice, model and threshold into the heatmap viewer', async () => {
     const user = userEvent.setup()
     renderResults(withMask)
     await screen.findByRole('img', { name: /Original DWI slice for uploaded case, slice 30/ })
-    expect(fetchUploadGradCam).toHaveBeenCalledWith({ upload_id: 'abc', slice_index: 30, model: 'attention' })
+    expect(fetchUploadGradCam).toHaveBeenCalledWith({
+      upload_id: 'abc',
+      slice_index: 30,
+      model: 'attention',
+    })
 
     await user.click(rowFor(10))
     await screen.findByRole('img', { name: /Original DWI slice for uploaded case, slice 10/ })
-    expect(fetchUploadGradCam).toHaveBeenCalledWith({ upload_id: 'abc', slice_index: 10, model: 'attention' })
+    expect(fetchUploadGradCam).toHaveBeenCalledWith({
+      upload_id: 'abc',
+      slice_index: 10,
+      model: 'attention',
+    })
 
     await user.click(screen.getByRole('radio', { name: 'Baseline 2D CNN' }))
     await screen.findByText('Baseline 2D CNN', { selector: 'dd' })
-    expect(fetchUploadGradCam).toHaveBeenCalledWith({ upload_id: 'abc', slice_index: 10, model: 'baseline' })
+    expect(fetchUploadGradCam).toHaveBeenCalledWith({
+      upload_id: 'abc',
+      slice_index: 10,
+      model: 'baseline',
+    })
 
     await user.click(screen.getByRole('button', { name: 'F1-Optimized' }))
     expect(selectedSlice()).toHaveTextContent('at 0.52 threshold')

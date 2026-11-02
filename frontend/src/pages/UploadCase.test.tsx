@@ -46,11 +46,24 @@ const maskInput = () => screen.getByLabelText(/Expert lesion mask/, { selector: 
 const submitButton = () => screen.getByRole('button', { name: 'Analyze case' })
 
 const result: UploadCaseResponse = {
-  upload_id: 'abc', has_mask: false, n_total_slices: 73, n_usable_slices: 1,
-  expires_in_seconds: 900, default_threshold: 0.5,
+  upload_id: 'abc',
+  has_mask: false,
+  n_total_slices: 73,
+  n_usable_slices: 1,
+  expires_in_seconds: 900,
+  default_threshold: 0.5,
   f1_optimized_thresholds: { baseline: 0.52, attention: 0.65 },
-  notice: 'Research prototype', warnings: [],
-  slices: [{ slice_index: 42, lesion_pixel_count: null, label: null, baseline_probability: 0.3, attention_probability: 0.8 }],
+  notice: 'Research prototype',
+  warnings: [],
+  slices: [
+    {
+      slice_index: 42,
+      lesion_pixel_count: null,
+      label: null,
+      baseline_probability: 0.3,
+      attention_probability: 0.8,
+    },
+  ],
 }
 
 describe('UploadCase', () => {
@@ -169,7 +182,9 @@ describe('UploadCase', () => {
     mutation.error = new ApiError(404, 'Upload not found or expired')
     render(<UploadCase />)
 
-    expect(screen.getByRole('alert')).toHaveTextContent('This upload expired. Please upload the case again.')
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'This upload expired. Please upload the case again.',
+    )
   })
 
   it('disables the form while the case is being analyzed', () => {
@@ -206,7 +221,9 @@ describe('UploadCase', () => {
     gradcam.error = new ApiError(404, 'Upload not found or expired')
     render(<UploadCase />)
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('This upload expired. Please upload the case again.')
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This upload expired. Please upload the case again.',
+    )
     expect(screen.getByRole('form', { name: 'Upload case' })).toBeInTheDocument()
     expect(mutation.reset).toHaveBeenCalledTimes(1)
   })
@@ -217,6 +234,7 @@ describe('UploadCase', () => {
     const { unmount } = render(<UploadCase />)
 
     await user.click(screen.getByRole('button', { name: 'Delete upload' }))
+    await user.click(screen.getByRole('button', { name: 'Confirm delete' }))
 
     expect(deletion.mutateAsync).toHaveBeenCalledWith('abc')
     expect(await screen.findByRole('status')).toHaveTextContent('Upload deleted.')
@@ -229,11 +247,17 @@ describe('UploadCase', () => {
   it('waits for deletion before showing the upload-another form', async () => {
     mutation.data = result
     let finishDelete!: (value: { deleted: boolean }) => void
-    deletion.mutateAsync.mockReturnValue(new Promise((resolve) => { finishDelete = resolve }))
+    deletion.mutateAsync.mockReturnValue(
+      new Promise((resolve) => {
+        finishDelete = resolve
+      }),
+    )
     const user = userEvent.setup()
     render(<UploadCase />)
 
     await user.click(screen.getByRole('button', { name: 'Upload another case' }))
+    expect(deletion.mutateAsync).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Continue to upload' }))
     expect(deletion.mutateAsync).toHaveBeenCalledWith('abc')
     expect(screen.queryByRole('form', { name: 'Upload case' })).not.toBeInTheDocument()
 
@@ -249,8 +273,11 @@ describe('UploadCase', () => {
     render(<UploadCase />)
 
     await user.click(screen.getByRole('button', { name: 'Delete upload' }))
+    await user.click(screen.getByRole('button', { name: 'Confirm delete' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('This upload expired. Please upload the case again.')
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This upload expired. Please upload the case again.',
+    )
     expect(screen.getByRole('form', { name: 'Upload case' })).toBeInTheDocument()
   })
 
@@ -261,6 +288,7 @@ describe('UploadCase', () => {
     render(<UploadCase />)
 
     await user.click(screen.getByRole('button', { name: 'Delete upload' }))
+    await user.click(screen.getByRole('button', { name: 'Confirm delete' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Service unavailable')
     expect(screen.getByRole('button', { name: 'Delete upload' })).toBeEnabled()

@@ -67,7 +67,7 @@ export function UploadCase() {
   }
 
   return (
-    <div className="mx-auto max-w-[1240px] space-y-6 pb-4">
+    <div className="mx-auto max-w-[1240px] space-y-8 pb-8">
       <header className="border-b border-stroke pb-5">
         <p className="text-xs font-semibold normal-case tracking-normal text-secondary">
           Research workspace
@@ -81,7 +81,7 @@ export function UploadCase() {
 
       {formNotice && (
         <p
-          className={`rounded-md border px-4 py-3 text-sm ${formNotice === EXPIRY_MESSAGE ? 'border-error/30 bg-error-container text-on-error-container' : 'border-stroke bg-app-bg text-on-surface'}`}
+          className={`border-l-2 py-2 pl-4 text-sm ${formNotice === EXPIRY_MESSAGE ? 'border-error text-on-error-container' : 'border-on-surface text-on-surface'}`}
           role={formNotice === EXPIRY_MESSAGE ? 'alert' : 'status'}
         >
           {formNotice}
@@ -108,9 +108,11 @@ export function UploadCase() {
             setShowForm(false)
             uploadMutation.mutate(files)
           }}
-          submitError={uploadMutation.error instanceof ApiError && uploadMutation.error.status === 404
-            ? EXPIRY_MESSAGE
-            : uploadErrorMessage(uploadMutation.error)}
+          submitError={
+            uploadMutation.error instanceof ApiError && uploadMutation.error.status === 404
+              ? EXPIRY_MESSAGE
+              : uploadErrorMessage(uploadMutation.error)
+          }
         />
       )}
     </div>

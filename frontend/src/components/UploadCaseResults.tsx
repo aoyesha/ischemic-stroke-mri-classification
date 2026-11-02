@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { ModelName, UploadCaseResponse, UploadSliceSummary } from '../lib/api'
+import { BlurredDropdown } from './ui/BlurredDropdown'
 import { Badge } from './ui/Badge'
-import { StatTile } from './ui/StatTile'
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/Table'
 import { ThresholdSlider, type ThresholdMode } from './ui/ThresholdSlider'
 import { UploadSliceViewer } from './UploadSliceViewer'
@@ -62,7 +63,108 @@ function inactivityPeriod(seconds: number): string {
   return `${seconds} ${seconds === 1 ? 'second' : 'seconds'}`
 }
 
-export function UploadCaseResults({ result, onExpired, onDelete, onUploadAnother, isDeleting, deleteError }: UploadCaseResultsProps) {
+type ConfirmationAction = 'delete' | 'replace'
+
+function ConfirmUploadActionDialog({
+  action,
+  onCancel,
+  onConfirm,
+}: {
+  action: ConfirmationAction
+  onCancel: () => void
+  onConfirm: () => void
+}) {
+  const cancelRef = useRef<HTMLButtonElement>(null)
+  const confirmRef = useRef<HTMLButtonElement>(null)
+  const replacing = action === 'replace'
+
+  useEffect(() => {
+    const previousFocus =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null
+    cancelRef.current?.focus()
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        onCancel()
+      }
+      if (event.key === 'Tab') {
+        if (event.shiftKey && document.activeElement === cancelRef.current) {
+          event.preventDefault()
+          confirmRef.current?.focus()
+        } else if (!event.shiftKey && document.activeElement === confirmRef.current) {
+          event.preventDefault()
+          cancelRef.current?.focus()
+        }
+      }
+    }
+
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown)
+      previousFocus?.focus()
+    }
+  }, [onCancel])
+
+  return createPortal(
+    <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
+      <button
+        aria-label="Dismiss confirmation"
+        className="absolute inset-0 bg-black/40 backdrop-blur-sm"
+        onClick={onCancel}
+        tabIndex={-1}
+        type="button"
+      />
+      <section
+        aria-describedby="confirm-upload-action-description"
+        aria-labelledby="confirm-upload-action-title"
+        aria-modal="true"
+        className="relative w-full max-w-sm rounded-xl border border-stroke bg-surface p-6 shadow-2xl"
+        role="alertdialog"
+      >
+        <h2 className="text-xl font-semibold text-on-surface" id="confirm-upload-action-title">
+          {replacing ? 'Upload another case?' : 'Delete upload?'}
+        </h2>
+        <p
+          className="mt-3 text-sm leading-6 text-on-surface-variant"
+          id="confirm-upload-action-description"
+        >
+          {replacing
+            ? 'The current upload and its generated results will be removed before you choose new files.'
+            : 'This removes the uploaded case and its generated results. Upload the files again to analyze this case later.'}
+        </p>
+        <div className="mt-6 flex justify-end gap-2">
+          <button
+            className="rounded border border-stroke bg-surface px-4 py-2 text-sm font-medium text-on-surface transition hover:bg-row-hover"
+            onClick={onCancel}
+            ref={cancelRef}
+            type="button"
+          >
+            Cancel
+          </button>
+          <button
+            className={`rounded px-4 py-2 text-sm font-medium transition hover:brightness-90 ${replacing ? 'bg-secondary text-on-secondary' : 'bg-error text-white'}`}
+            onClick={onConfirm}
+            ref={confirmRef}
+            type="button"
+          >
+            {replacing ? 'Continue to upload' : 'Confirm delete'}
+          </button>
+        </div>
+      </section>
+    </div>,
+    document.body,
+  )
+}
+
+export function UploadCaseResults({
+  result,
+  onExpired,
+  onDelete,
+  onUploadAnother,
+  isDeleting,
+  deleteError,
+}: UploadCaseResultsProps) {
   const { has_mask: hasMask, slices } = result
   const [model, setModel] = useState<ModelName>('attention')
   const [thresholdMode, setThresholdMode] = useState<ThresholdMode>('default')
@@ -70,6 +172,7 @@ export function UploadCaseResults({ result, onExpired, onDelete, onUploadAnother
   const [selectedSliceIndex, setSelectedSliceIndex] = useState(() =>
     highestProbabilitySlice(slices, model),
   )
+  const [confirmationAction, setConfirmationAction] = useState<ConfirmationAction | null>(null)
 
   const f1Threshold = result.f1_optimized_thresholds[model]
   const selectedSlice = slices.find((slice) => slice.slice_index === selectedSliceIndex)
@@ -95,9 +198,21 @@ export function UploadCaseResults({ result, onExpired, onDelete, onUploadAnother
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-9">
+      {confirmationAction && (
+        <ConfirmUploadActionDialog
+          action={confirmationAction}
+          onCancel={() => setConfirmationAction(null)}
+          onConfirm={() => {
+            const action = confirmationAction
+            setConfirmationAction(null)
+            if (action === 'delete') onDelete()
+            else onUploadAnother()
+          }}
+        />
+      )}
       <p
-        className="rounded-md border border-stroke bg-app-bg px-4 py-3 text-sm leading-6 text-on-surface-variant"
+        className="max-w-3xl border-l-2 border-outline-variant py-1 pl-4 text-sm leading-6 text-on-surface-variant"
         role="note"
       >
         {result.notice}
@@ -105,31 +220,35 @@ export function UploadCaseResults({ result, onExpired, onDelete, onUploadAnother
 
       <div className="flex flex-wrap items-center gap-3">
         <button
-          className="rounded border border-error/40 bg-surface px-4 py-2 text-sm font-medium text-error transition hover:bg-error-container disabled:opacity-50"
+          className="rounded border border-stroke bg-surface px-4 py-2 text-sm font-medium text-on-surface transition hover:bg-app-bg disabled:opacity-50"
           disabled={isDeleting}
-          onClick={onDelete}
+          onClick={() => setConfirmationAction('replace')}
           type="button"
         >
-          Delete upload
+          Upload another case
         </button>
         <span className="text-xs text-on-surface-variant">
           Kept in memory for up to {inactivityPeriod(result.expires_in_seconds)} of inactivity
         </span>
         <button
-          className="rounded border border-stroke bg-surface px-4 py-2 text-sm font-medium text-on-surface transition hover:bg-app-bg disabled:opacity-50"
+          className="ml-auto rounded border border-error/40 bg-surface px-4 py-2 text-sm font-medium text-error transition hover:bg-error-container disabled:opacity-50"
           disabled={isDeleting}
-          onClick={onUploadAnother}
+          onClick={() => setConfirmationAction('delete')}
           type="button"
         >
-          Upload another case
+          Delete upload
         </button>
       </div>
-      {deleteError && <p role="alert" className="text-sm text-error">{deleteError}</p>}
+      {deleteError && (
+        <p role="alert" className="text-sm text-error">
+          {deleteError}
+        </p>
+      )}
 
       {result.warnings.length > 0 && (
         <section
           aria-label="Upload warnings"
-          className="space-y-2 rounded-md border border-error/30 bg-error-container px-4 py-3 text-sm leading-6 text-on-error-container"
+          className="space-y-2 border-l-2 border-error py-1 pl-4 text-sm leading-6 text-on-error-container"
         >
           <h2 className="font-semibold">Check these before relying on the result</h2>
           <ul className="list-disc space-y-1 pl-5">
@@ -140,21 +259,36 @@ export function UploadCaseResults({ result, onExpired, onDelete, onUploadAnother
         </section>
       )}
 
-      <div className={`grid gap-4 sm:grid-cols-2 ${hasMask ? 'lg:grid-cols-3' : ''}`}>
-        <StatTile
-          label={`Usable brain-tissue slices of ${result.n_total_slices}`}
-          value={<span className="font-mono">{result.n_usable_slices}</span>}
-        />
-        <StatTile label="Expert lesion mask" value={hasMask ? 'Provided' : 'Not provided'} />
+      <dl
+        className={`grid gap-y-5 border-y border-stroke py-6 sm:grid-cols-2 ${hasMask ? 'lg:grid-cols-3' : ''}`}
+      >
+        <div className="min-w-0 sm:pr-6">
+          <dt className="text-sm text-on-surface-variant">
+            Usable brain-tissue slices of {result.n_total_slices}
+          </dt>
+          <dd className="mt-2 font-mono text-2xl font-semibold text-on-surface">
+            {result.n_usable_slices}
+          </dd>
+        </div>
+        <div className="min-w-0 border-t border-stroke pt-5 sm:border-l sm:border-t-0 sm:py-0 sm:pl-6 lg:pr-6">
+          <dt className="text-sm text-on-surface-variant">Expert lesion mask</dt>
+          <dd className="mt-2 text-2xl font-semibold text-on-surface">
+            {hasMask ? 'Provided' : 'Not provided'}
+          </dd>
+        </div>
         {hasMask && (
-          <StatTile
-            label="Lesion-positive slices (expert mask)"
-            value={<span className="font-mono">{lesionSliceCount}</span>}
-          />
+          <div className="min-w-0 border-t border-stroke pt-5 sm:col-span-2 lg:col-span-1 lg:border-l lg:border-t-0 lg:py-0 lg:pl-6">
+            <dt className="text-sm text-on-surface-variant">
+              Lesion-positive slices (expert mask)
+            </dt>
+            <dd className="mt-2 font-mono text-2xl font-semibold text-on-surface">
+              {lesionSliceCount}
+            </dd>
+          </div>
         )}
-      </div>
+      </dl>
 
-      <section className="glass-panel grid gap-6 rounded-md border border-stroke bg-surface p-5 shadow-sm lg:grid-cols-2">
+      <section className="grid gap-7 border-b border-stroke pb-8 lg:grid-cols-2 lg:gap-0">
         <div className="space-y-3">
           <p className="text-sm font-medium text-on-surface">Classifier</p>
           <div
@@ -165,10 +299,10 @@ export function UploadCaseResults({ result, onExpired, onDelete, onUploadAnother
             {(['attention', 'baseline'] as const).map((value) => (
               <button
                 aria-checked={model === value}
-                className={`rounded px-3 py-2.5 text-sm font-semibold transition active:translate-y-px ${
+                className={`classifier-mode-button rounded px-3 py-2.5 text-sm font-semibold ${
                   model === value
-                    ? 'bg-secondary text-on-secondary shadow-sm'
-                    : 'text-on-surface-variant hover:text-on-surface'
+                    ? 'classifier-mode-active bg-secondary text-on-secondary shadow-sm'
+                    : 'classifier-mode-inactive text-on-surface-variant'
                 }`}
                 key={value}
                 onClick={() => changeModel(value)}
@@ -180,7 +314,7 @@ export function UploadCaseResults({ result, onExpired, onDelete, onUploadAnother
             ))}
           </div>
         </div>
-        <div>
+        <div className="border-t border-stroke pt-7 lg:border-l lg:border-t-0 lg:py-0 lg:pl-8">
           <ThresholdSlider
             label="Decision threshold"
             mode={thresholdMode}
@@ -198,10 +332,7 @@ export function UploadCaseResults({ result, onExpired, onDelete, onUploadAnother
       </section>
 
       {selectedSlice && (
-        <section
-          aria-label="Selected slice"
-          className="glass-panel rounded-md border border-stroke bg-surface p-5 shadow-sm"
-        >
+        <section aria-label="Selected slice" className="border-b border-stroke pb-8">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <p className="font-mono text-xs font-medium normal-case tracking-normal text-on-surface-variant">
@@ -211,13 +342,25 @@ export function UploadCaseResults({ result, onExpired, onDelete, onUploadAnother
                 Selected slice
               </h2>
             </div>
-            <button
-              className="inline-flex h-10 items-center justify-center rounded border border-outline-variant bg-surface px-3 text-sm font-medium text-on-surface-variant shadow-sm transition hover:bg-app-bg"
-              onClick={() => setSelectedSliceIndex(highestProbabilitySlice(slices, model))}
-              type="button"
-            >
-              Highest probability
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <BlurredDropdown
+                ariaLabel="Select slice"
+                className="w-36"
+                onChange={(value) => setSelectedSliceIndex(Number(value))}
+                options={slices.map((slice) => ({
+                  value: String(slice.slice_index),
+                  label: `Slice ${slice.slice_index}`,
+                }))}
+                value={String(selectedSlice.slice_index)}
+              />
+              <button
+                className="inline-flex h-11 items-center justify-center rounded border border-outline-variant bg-surface px-3 text-sm font-medium text-on-surface-variant shadow-sm transition hover:bg-app-bg"
+                onClick={() => setSelectedSliceIndex(highestProbabilitySlice(slices, model))}
+                type="button"
+              >
+                Highest probability
+              </button>
+            </div>
           </div>
           <UploadSliceViewer
             uploadId={result.upload_id}
@@ -232,7 +375,7 @@ export function UploadCaseResults({ result, onExpired, onDelete, onUploadAnother
 
       <section aria-label="Usable slices" className="space-y-3">
         <h2 className="text-lg font-semibold tracking-normal text-on-surface">Usable slices</h2>
-        <div className="max-h-[28rem] overflow-auto rounded border border-stroke bg-surface">
+        <div className="max-h-[28rem] overflow-auto border-y border-stroke">
           <table className="w-full border-collapse text-sm">
             <TableHeader className="z-10">
               <tr>
