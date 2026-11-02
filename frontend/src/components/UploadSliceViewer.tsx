@@ -96,7 +96,7 @@ export function UploadSliceViewer({
           ))}
         </div>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-px overflow-hidden rounded-xl border border-stroke bg-stroke sm:grid-cols-2">
           <StatCard
             label="Prediction probability"
             value={`${(result!.probability * 100).toFixed(1)}%`}
@@ -128,10 +128,10 @@ export function UploadSliceViewer({
         </div>
       )}
 
-      <section className="rounded-md border border-stroke bg-surface p-5 shadow-sm">
+      <section className="glass-panel rounded-md border border-stroke bg-surface p-5 shadow-sm">
         <div className="mb-5 flex flex-wrap items-end justify-between gap-3 border-b border-stroke pb-4">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-secondary">
+            <p className="text-xs font-semibold normal-case tracking-normal text-secondary">
               Visual comparison
             </p>
             <p className="mt-1 text-sm text-on-surface-variant">
@@ -173,8 +173,8 @@ export function UploadSliceViewer({
         )}
       </section>
 
-      <section className="rounded-md border border-stroke bg-surface px-5 py-4 shadow-sm">
-        <p className="border-b border-stroke pb-3 text-xs font-semibold uppercase tracking-[0.16em] text-on-surface-variant">
+      <section className="glass-panel rounded-md border border-stroke bg-surface px-5 py-4 shadow-sm">
+        <p className="border-b border-stroke pb-3 text-xs font-semibold normal-case tracking-normal text-on-surface-variant">
           Analysis parameters
         </p>
         <dl className="mt-4 grid gap-5 text-sm md:grid-cols-3">

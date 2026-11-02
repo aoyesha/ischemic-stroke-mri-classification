@@ -4,9 +4,7 @@ import dwiPreview from '../assets/dataset-dwi.png'
 import adcPreview from '../assets/dataset-adc.png'
 import maskPreview from '../assets/dataset-mask.png'
 
-import { Badge } from '../components/ui/Badge'
 import { Card } from '../components/ui/Card'
-import { StatTile } from '../components/ui/StatTile'
 import { fetchDatasetSummary } from '../lib/api'
 
 function AnnotationIcon() {
@@ -72,23 +70,23 @@ function PercentageBar({
   test: number
 }) {
   return (
-    <div className="flex h-6 overflow-hidden rounded text-xs font-semibold text-on-primary">
+    <div className="dataset-split-bar flex h-8 overflow-hidden rounded-lg text-xs font-semibold">
       <div
-        className="flex items-center justify-center bg-navy"
+        className="dataset-split-train flex items-center justify-center"
         style={{ width: `${train}%` }}
       >
         {train}% Train
       </div>
 
       <div
-        className="flex items-center justify-center bg-medical-blue"
+        className="dataset-split-val flex items-center justify-center"
         style={{ width: `${val}%` }}
       >
         {val}% Val
       </div>
 
       <div
-        className="flex items-center justify-center bg-teal"
+        className="dataset-split-test flex items-center justify-center"
         style={{ width: `${test}%` }}
       >
         {test}% Test
@@ -191,8 +189,8 @@ export function Dataset() {
   }
 
   return (
-    <div className="space-y-stack-lg p-container-padding">
-      <div className="flex flex-col justify-between gap-stack-md sm:flex-row sm:items-end">
+    <div className="space-y-8">
+      <div className="flex flex-col justify-between gap-stack-md border-b border-stroke pb-6 sm:flex-row sm:items-end">
         <div>
           <p className="text-sm font-medium text-medical-blue">
             Dataset Overview
@@ -203,9 +201,7 @@ export function Dataset() {
           </h1>
 
           <p className="mt-stack-sm max-w-2xl text-on-surface-variant">
-            Ischemic Stroke Lesion Segmentation dataset. The gold standard
-            for benchmarking segmentation algorithms on multi-modal MRI
-            scans.
+            ISLES 2022 imaging cases and expert lesion masks used for this DWI classification study.
           </p>
         </div>
 
@@ -215,48 +211,38 @@ export function Dataset() {
           className="inline-flex shrink-0 items-center justify-center gap-stack-sm rounded border border-stroke bg-surface px-stack-md py-stack-sm text-sm font-medium text-on-surface-variant shadow-sm transition hover:bg-app-bg"
         >
           <DownloadIcon />
-          Export Meta
+          Export metadata
         </button>
       </div>
 
       {}
-      <div className="grid gap-stack-md lg:grid-cols-[1fr_1fr_2fr]">
-        <StatTile value={summary.n_cases} label="Total Cases" />
+      <Card className="grid overflow-hidden p-0 md:grid-cols-[1fr_1fr_2fr]">
+        <div className="p-container-padding md:border-r md:border-stroke">
+          <p className="font-mono text-3xl font-medium tabular-nums text-on-surface">{summary.n_cases}</p>
+          <p className="mt-2 text-sm text-on-surface-variant">Total Cases</p>
+        </div>
 
-        <StatTile
-          value={summary.input_modality.toUpperCase()}
-          label="Primary Modality"
-        />
+        <div className="border-t border-stroke p-container-padding md:border-r md:border-t-0">
+          <p className="font-mono text-3xl font-medium text-on-surface">{summary.input_modality.toUpperCase()}</p>
+          <p className="mt-2 text-sm text-on-surface-variant">Primary Modality</p>
+        </div>
 
-        <Card className="p-container-padding">
+        <div className="border-t border-stroke p-container-padding md:border-t-0">
           <h2 className="text-lg font-semibold text-on-surface">
             Available Channels &amp; Annotations
           </h2>
 
           <div className="mt-stack-md grid gap-stack-lg sm:grid-cols-2">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
+              <p className="text-xs font-semibold normal-case tracking-normal text-on-surface-variant">
                 Imaging Modalities
               </p>
 
-              <div className="mt-stack-sm flex flex-wrap gap-stack-sm">
-                {modalities.map((modality) => (
-                  <Badge
-                    key={modality}
-                    variant={
-                      modality === summary.input_modality.toUpperCase()
-                        ? 'info'
-                        : 'neutral'
-                    }
-                  >
-                    {modality}
-                  </Badge>
-                ))}
-              </div>
+              <p className="mt-stack-sm text-sm text-on-surface">{modalities.join(' · ')}</p>
             </div>
 
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
+              <p className="text-xs font-semibold normal-case tracking-normal text-on-surface-variant">
                 Ground Truth
               </p>
 
@@ -269,11 +255,11 @@ export function Dataset() {
               </div>
             </div>
           </div>
-        </Card>
-      </div>
+        </div>
+      </Card>
 
       {}
-      <div className="grid gap-stack-md lg:grid-cols-[2fr_1fr]">
+      <div className="grid items-start gap-stack-md lg:grid-cols-[2fr_1fr]">
         <Card className="p-container-padding">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-semibold text-on-surface">
@@ -293,18 +279,27 @@ export function Dataset() {
             />
           </div>
 
-          <div className="mt-stack-md grid grid-cols-3 gap-stack-sm">
-            <StatTile value={summary.n_train} label="Training" />
-            <StatTile value={summary.n_val} label="Validation" />
-            <StatTile value={summary.n_test} label="Testing" />
-          </div>
+          <dl className="mt-stack-md grid grid-cols-3 divide-x divide-stroke border-t border-stroke pt-stack-md">
+            <div className="pr-stack-sm">
+              <dt className="text-xs text-on-surface-variant">Training</dt>
+              <dd className="mt-1 font-mono text-2xl tabular-nums text-on-surface">{summary.n_train}</dd>
+            </div>
+            <div className="px-stack-sm">
+              <dt className="text-xs text-on-surface-variant">Validation</dt>
+              <dd className="mt-1 font-mono text-2xl tabular-nums text-on-surface">{summary.n_val}</dd>
+            </div>
+            <div className="pl-stack-sm">
+              <dt className="text-xs text-on-surface-variant">Testing</dt>
+              <dd className="mt-1 font-mono text-2xl tabular-nums text-on-surface">{summary.n_test}</dd>
+            </div>
+          </dl>
         </Card>
 
         <Card className="!border-error !bg-error-container p-container-padding">
           <div className="flex items-center gap-stack-sm text-on-error-container">
             <ShieldIcon />
 
-            <h2 className="text-lg font-semibold">Data Integrity Note</h2>
+            <h2 className="text-lg font-medium">Patient-level split</h2>
           </div>
 
           <p className="mt-stack-md text-sm leading-relaxed text-on-error-container">
@@ -314,7 +309,7 @@ export function Dataset() {
             is ever divided across splits.
           </p>
 
-          <div className="mt-stack-md rounded bg-surface p-stack-sm text-xs font-semibold leading-relaxed text-on-error-container">
+          <div className="mt-stack-md border-t border-error/20 pt-stack-md text-xs leading-relaxed text-on-error-container">
             This protocol prevents leakage between highly correlated
             slices from the same scan and ensures the validity of
             evaluation metrics.

@@ -11,6 +11,7 @@ import {
 } from 'recharts'
 
 import { Badge } from '../components/ui/Badge'
+import { BlurredDropdown } from '../components/ui/BlurredDropdown'
 import { Card } from '../components/ui/Card'
 import {
   Table,
@@ -45,6 +46,29 @@ const TABLE_PAGE_SIZE = 5
 
 const KDE_POINT_COUNT = 50
 const KDE_BANDWIDTH = 0.065
+
+function DistributionTooltip({
+  active,
+  label,
+  payload,
+}: {
+  active?: boolean
+  label?: number
+  payload?: { name?: string; value?: number }[]
+}) {
+  if (!active || !payload?.length) return null
+
+  return (
+    <div className="chart-glass-tooltip min-w-40 p-3 text-xs">
+      <p className="mb-2 font-medium text-on-surface">Probability {Number(label).toFixed(2)}</p>
+      {payload.map((entry) => (
+        <p className={entry.name === 'present' ? 'mt-1 text-chart-orange' : 'mt-1 text-chart-blue'} key={entry.name}>
+          {entry.name === 'present' ? 'Present (GT)' : 'Absent (GT)'}: {(Number(entry.value) * 100).toFixed(1)}%
+        </p>
+      ))}
+    </div>
+  )
+}
 
 function buildDistribution(
   records: PredictionRecord[],
@@ -205,9 +229,6 @@ function ActionIcon() {
     </svg>
   )
 }
-
-const selectClassName =
-  'h-8 rounded border border-stroke bg-surface px-2.5 text-xs font-medium text-on-surface-variant outline-none transition hover:bg-app-bg focus:border-medical-blue'
 
 export function Predictions() {
   const [model] = usePreferredModel()
@@ -412,19 +433,17 @@ export function Predictions() {
   }
 
   return (
-    <div className="space-y-stack-lg p-container-padding">
-      <div>
+    <div className="space-y-8">
+      <div className="border-b border-stroke pb-6">
         <p className="text-sm font-medium text-medical-blue">
           Threshold Analysis
         </p>
 
-        <div className="mt-stack-sm flex flex-wrap items-center gap-stack-sm">
-          <h1 className="text-3xl font-semibold text-on-surface">
-            Predictions Details
-          </h1>
+        <h1 className="mt-stack-sm text-3xl font-semibold text-on-surface">
+          Predictions Details
+        </h1>
 
-          <Badge variant="info">{MODEL_LABELS[model]}</Badge>
-        </div>
+        <p className="mt-1 text-sm text-on-surface-variant">Active model: {MODEL_LABELS[model]}</p>
 
         <p className="mt-stack-sm text-on-surface-variant">
           Detailed slice-level analysis and threshold configuration. Change the active
@@ -432,9 +451,9 @@ export function Predictions() {
         </p>
       </div>
 
-      <div className="grid items-start gap-stack-md lg:grid-cols-[260px_minmax(0,1fr)]">
+      <div className="grid gap-5">
         {}
-        <div className="space-y-stack-md">
+        <div className="grid items-start gap-5 xl:grid-cols-[minmax(300px,1fr)_minmax(0,1.7fr)]">
           {}
           <Card className="p-container-padding">
             <div className="flex items-center gap-stack-sm">
@@ -483,13 +502,13 @@ export function Predictions() {
               Prediction Distribution
             </h2>
 
-            <p className="mt-stack-sm text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
+            <p className="mt-stack-sm text-xs font-semibold normal-case tracking-normal text-on-surface-variant">
               Probability Density
             </p>
 
             <div className="relative mt-stack-md">
               <div
-                className="pointer-events-none absolute top-0 z-10 -translate-x-1/2 rounded-sm bg-surface px-1.5 py-0.5 text-xs font-semibold leading-none text-error"
+                className="pointer-events-none absolute top-0 z-10 -translate-x-1/2 rounded-sm bg-surface px-1.5 py-0.5 text-xs font-semibold leading-none text-on-surface-variant"
                 style={{
                   left: `calc(8% + ${thresholdPercent * 0.84}%)`,
                 }}
@@ -497,7 +516,7 @@ export function Predictions() {
                 {threshold.toFixed(2)}
               </div>
 
-              <div className="h-64">
+              <div className="chart-animate h-72">
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart
                     data={distribution}
@@ -513,14 +532,14 @@ export function Predictions() {
                       >
                         <stop
                           offset="0%"
-                          stopColor="var(--color-medical-blue)"
-                          stopOpacity={0.45}
+                          stopColor="var(--color-chart-blue)"
+                          stopOpacity={0.32}
                         />
 
                         <stop
                           offset="100%"
-                          stopColor="var(--color-medical-blue)"
-                          stopOpacity={0.1}
+                          stopColor="var(--color-chart-blue)"
+                          stopOpacity={0.05}
                         />
                       </linearGradient>
 
@@ -533,14 +552,14 @@ export function Predictions() {
                       >
                         <stop
                           offset="0%"
-                          stopColor="var(--color-teal)"
-                          stopOpacity={0.55}
+                          stopColor="var(--color-chart-orange)"
+                          stopOpacity={0.32}
                         />
 
                         <stop
                           offset="100%"
-                          stopColor="var(--color-teal)"
-                          stopOpacity={0.12}
+                          stopColor="var(--color-chart-orange)"
+                          stopOpacity={0.05}
                         />
                       </linearGradient>
                     </defs>
@@ -570,25 +589,11 @@ export function Predictions() {
                       tick={{ fontSize: 11, fill: 'var(--color-on-surface-variant)' }}
                     />
 
-                    <Tooltip
-                      contentStyle={{
-                        border: '1px solid var(--color-stroke)',
-                        borderRadius: '6px',
-                        backgroundColor: 'var(--color-surface)',
-                        fontSize: '11px',
-                      }}
-                      formatter={(value, name) => [
-                        `${(Number(value) * 100).toFixed(1)}%`,
-                        name === 'present' ? 'Present (GT)' : 'Absent (GT)',
-                      ]}
-                      labelFormatter={(value) =>
-                        `Probability ${Number(value).toFixed(2)}`
-                      }
-                    />
+                    <Tooltip content={<DistributionTooltip />} />
 
                     <ReferenceLine
                       x={threshold}
-                      stroke="var(--color-error)"
+                      stroke="var(--color-outline)"
                       strokeWidth={1.25}
                       strokeDasharray="4 3"
                     />
@@ -596,8 +601,8 @@ export function Predictions() {
                     <Area
                       type="monotone"
                       dataKey="absent"
-                      stroke="var(--color-medical-blue)"
-                      strokeWidth={1.5}
+                      stroke="var(--color-chart-blue)"
+                      strokeWidth={2.25}
                       fill="url(#absentProbabilityFill)"
                       fillOpacity={1}
                       isAnimationActive={false}
@@ -606,8 +611,8 @@ export function Predictions() {
                     <Area
                       type="monotone"
                       dataKey="present"
-                      stroke="var(--color-teal)"
-                      strokeWidth={1.5}
+                      stroke="var(--color-chart-orange)"
+                      strokeWidth={2.25}
                       fill="url(#presentProbabilityFill)"
                       fillOpacity={1}
                       isAnimationActive={false}
@@ -619,12 +624,12 @@ export function Predictions() {
 
             <div className="mt-stack-sm flex items-center justify-center gap-stack-md text-xs font-medium text-on-surface-variant">
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-sm bg-medical-blue" />
+                <span className="h-2.5 w-2.5 rounded-sm bg-chart-blue" />
                 Absent (GT)
               </span>
 
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-sm bg-teal" />
+                <span className="h-2.5 w-2.5 rounded-sm bg-chart-orange" />
                 Present (GT)
               </span>
             </div>
@@ -632,7 +637,7 @@ export function Predictions() {
         </div>
 
         {}
-        <Card className="flex flex-col overflow-hidden p-0 lg:h-[465px]">
+        <Card className="flex flex-col overflow-hidden p-0">
           {}
           <div className="flex flex-col gap-stack-sm border-b border-stroke px-container-padding py-stack-md lg:flex-row lg:items-center lg:justify-between">
             <div className="flex items-center gap-stack-sm">
@@ -646,52 +651,38 @@ export function Predictions() {
             </div>
 
             <div className="flex flex-wrap items-center gap-stack-sm">
-              <select
+              <BlurredDropdown
+                ariaLabel="Filter cases"
                 value={caseFilter}
-                onChange={(event) => {
-                  setCaseFilter(event.target.value)
+                onChange={(value) => {
+                  setCaseFilter(value)
                   resetPage()
                 }}
-                className={selectClassName}
-              >
-                <option value="all">All Cases</option>
+                options={[{ value: 'all', label: 'All Cases' }, ...caseIds.map((caseId) => ({ value: caseId, label: caseId }))]}
+                className="min-w-36"
+              />
 
-                {caseIds.map((caseId) => (
-                  <option key={caseId} value={caseId}>
-                    {caseId}
-                  </option>
-                ))}
-              </select>
-
-              <select
+              <BlurredDropdown
+                ariaLabel="Filter prediction"
                 value={predictedFilter}
-                onChange={(event) => {
-                  setPredictedFilter(
-                    event.target.value as PredictedFilter,
-                  )
+                onChange={(value) => {
+                  setPredictedFilter(value as PredictedFilter)
                   resetPage()
                 }}
-                className={selectClassName}
-              >
-                <option value="all">Predicted: All</option>
-                <option value="present">Predicted: Present</option>
-                <option value="absent">Predicted: Absent</option>
-              </select>
+                options={[{ value: 'all', label: 'Predicted: All' }, { value: 'present', label: 'Predicted: Present' }, { value: 'absent', label: 'Predicted: Absent' }]}
+                className="min-w-40"
+              />
 
-              <select
+              <BlurredDropdown
+                ariaLabel="Filter status"
                 value={statusFilter}
-                onChange={(event) => {
-                  setStatusFilter(
-                    event.target.value as StatusFilter,
-                  )
+                onChange={(value) => {
+                  setStatusFilter(value as StatusFilter)
                   resetPage()
                 }}
-                className={selectClassName}
-              >
-                <option value="all">Status: All</option>
-                <option value="correct">Status: Correct</option>
-                <option value="incorrect">Status: Incorrect</option>
-              </select>
+                options={[{ value: 'all', label: 'Status: All' }, { value: 'correct', label: 'Status: Correct' }, { value: 'incorrect', label: 'Status: Incorrect' }]}
+                className="min-w-40"
+              />
             </div>
           </div>
 
@@ -744,10 +735,10 @@ export function Predictions() {
 
                           <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-stroke">
                             <div
-                              className={`h-full rounded-full transition-all duration-150 ${
+                              className={`h-full rounded-full transition-colors duration-150 ${
                                 predicted === 1
                                   ? 'bg-error'
-                                  : 'bg-medical-blue'
+                                  : 'bg-on-surface-variant'
                               }`}
                               style={{
                                 width: `${Math.max(3, record.probability * 100)}%`,

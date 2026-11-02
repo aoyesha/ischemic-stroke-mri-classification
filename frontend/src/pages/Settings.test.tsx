@@ -1,6 +1,8 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { AppLayout } from '../components/layout/AppLayout'
 import { Settings } from './Settings'
 
 vi.mock('../hooks/useDatasetSummary', () => ({
@@ -32,7 +34,16 @@ describe('Settings', () => {
 
   it('switches between the two real classifier models and shows the backend device', async () => {
     const user = userEvent.setup()
-    render(<Settings />)
+    render(
+      <MemoryRouter initialEntries={['/settings']}>
+        <Routes>
+          <Route element={<AppLayout />} path="/">
+            <Route element={<Settings />} path="settings" />
+            <Route element={<p>Dataset page</p>} path="dataset" />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    )
 
     expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: 'Attention-Gated 2D CNN' })).toHaveClass(
@@ -44,6 +55,15 @@ describe('Settings', () => {
 
     expect(screen.getByRole('radio', { name: 'Baseline CNN' })).toBeChecked()
     expect(window.localStorage.getItem('ischemic-ai-model')).toBe('baseline')
+    expect(screen.getByRole('status')).toHaveTextContent('Successfully changed classifier to: Baseline CNN')
+    const firstNotice = screen.getByRole('status')
+
+    await user.click(screen.getByRole('radio', { name: 'Attention-Gated 2D CNN' }))
+    expect(screen.getByRole('status')).toHaveTextContent('Successfully changed classifier to: Attention-Gated 2D CNN')
+    expect(screen.getByRole('status')).not.toBe(firstNotice)
+    await user.click(screen.getByRole('link', { name: 'Dataset' }))
+    expect(screen.getByText('Dataset page')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Successfully changed classifier to: Attention-Gated 2D CNN')
     expect(screen.queryByText(/DICOM|PACS|API key|U-Net|GPU utilization/i)).not.toBeInTheDocument()
   })
 

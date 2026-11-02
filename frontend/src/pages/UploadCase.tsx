@@ -67,12 +67,12 @@ export function UploadCase() {
   }
 
   return (
-    <div className="mx-auto max-w-[1040px] space-y-6 pb-4">
+    <div className="mx-auto max-w-[1240px] space-y-6 pb-4">
       <header className="border-b border-stroke pb-5">
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-secondary">
+        <p className="text-xs font-semibold normal-case tracking-normal text-secondary">
           Research workspace
         </p>
-        <h1 className="mt-2 text-3xl font-semibold tracking-tight text-on-surface">Upload Case</h1>
+        <h1 className="mt-2 text-3xl font-semibold tracking-normal text-on-surface">Upload Case</h1>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-on-surface-variant">
           Run both classifiers and Grad-CAM on an ISLES 2022 DWI volume, optionally with its expert
           lesion mask.

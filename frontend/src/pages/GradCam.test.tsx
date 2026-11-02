@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { GradCam } from './GradCam'
@@ -9,7 +9,10 @@ vi.mock('../lib/downloadRenderedResult', () => ({ downloadRenderedResult: vi.fn(
 
 vi.mock('../hooks/useSubjects', () => ({
   useSubjects: () => ({
-    data: [{ subject_id: 'sub-strokecase0022', split: 'test', has_lesion: true }],
+    data: [
+      { subject_id: 'sub-strokecase0022', split: 'test', has_lesion: true },
+      { subject_id: 'sub-strokecase0023', split: 'train', has_lesion: false },
+    ],
     isLoading: false,
     isError: false,
   }),
@@ -119,7 +122,8 @@ describe('GradCam', () => {
   it('reflects the real per-model architecture and target layer when Baseline CNN is selected', async () => {
     render(<GradCam />)
 
-    await userEvent.selectOptions(screen.getByLabelText('Model'), 'Baseline CNN')
+    await userEvent.click(screen.getByRole('combobox', { name: 'Model' }))
+    await userEvent.click(screen.getByRole('option', { name: 'Baseline CNN' }))
 
     expect(screen.getByText('Baseline 2D CNN')).toBeInTheDocument()
     expect(screen.getByText('conv_blocks[-1].conv')).toBeInTheDocument()
@@ -131,13 +135,56 @@ describe('GradCam', () => {
   it('jumps to the backend-selected best slice and marks it as selected', async () => {
     render(<GradCam />)
 
-    expect(screen.getByLabelText('Grad-CAM slice')).toHaveValue('12')
+    expect(screen.getByRole('combobox', { name: 'Grad-CAM slice' })).toHaveTextContent('Slice 12')
 
     await userEvent.click(screen.getByRole('button', { name: 'Best slice' }))
 
     expect(refetchBestSlice).toHaveBeenCalledTimes(1)
-    expect(screen.getByLabelText('Grad-CAM slice')).toHaveValue('20')
+    expect(screen.getByRole('combobox', { name: 'Grad-CAM slice' })).toHaveTextContent('Slice 20')
     expect(screen.getByRole('button', { name: 'Best slice ✓' })).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Best slice selected: Slice 20.')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Best slice ✓' }))
+    expect(screen.getByRole('status')).toHaveTextContent('Already viewing the best slice for this case.')
+    expect(refetchBestSlice).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows a loading popup while the best-slice request is pending', async () => {
+    let finishRequest: ((value: { data: { subject_id: string; slice_index: number } }) => void) | undefined
+    refetchBestSlice.mockImplementationOnce(() => new Promise((resolve) => { finishRequest = resolve }))
+    render(<GradCam />)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Best slice' }))
+    expect(screen.getByRole('status')).toHaveTextContent('Finding the best slice for this case…')
+
+    await act(async () => finishRequest?.({ data: { subject_id: 'sub-strokecase0022', slice_index: 20 } }))
+    expect(screen.getByRole('status')).toHaveTextContent('Best slice selected: Slice 20.')
+  })
+
+  it('opens a searchable case menu over a blurred backdrop and clears the search', async () => {
+    const user = userEvent.setup()
+    render(<GradCam />)
+
+    await user.click(screen.getByRole('button', { name: 'Show case list' }))
+    expect(screen.getByRole('button', { name: 'Dismiss dropdown' })).toBeInTheDocument()
+    expect(screen.getByRole('listbox', { name: 'Available cases' })).toBeInTheDocument()
+
+    await user.type(screen.getByRole('combobox', { name: 'Grad-CAM case' }), '0023')
+    expect(screen.getByRole('option', { name: /sub-strokecase0023/ })).toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: /sub-strokecase0022/ })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Clear search' }))
+    expect(screen.getAllByRole('option')).toHaveLength(2)
+  })
+
+  it('shows available cases when the selected case field receives focus', async () => {
+    render(<GradCam />)
+
+    await userEvent.click(screen.getByRole('combobox', { name: 'Grad-CAM case' }))
+
+    expect(screen.getByRole('listbox', { name: 'Available cases' })).toBeInTheDocument()
+    expect((screen.getByRole('combobox', { name: 'Grad-CAM case' }) as HTMLInputElement).value).toContain('sub-strokecase0022')
+    expect(screen.getAllByRole('option')).toHaveLength(2)
   })
 
   it('enables the download button once a rendered result is available', () => {

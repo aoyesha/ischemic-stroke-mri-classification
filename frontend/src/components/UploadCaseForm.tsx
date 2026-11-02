@@ -21,19 +21,19 @@ function FileField({ id, label, hint, required, file, error, disabled, onChange 
   }
 
   return (
-    <div className="grid gap-1.5">
+    <div className="min-w-0">
       <label className="text-sm font-semibold text-on-surface" htmlFor={id}>
         {label}{' '}
         <span className="font-normal text-on-surface-variant">
           {required ? '(required)' : '(optional)'}
         </span>
       </label>
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="mt-3 flex flex-wrap items-center gap-3">
         <input
           accept=".nii,.nii.gz,.gz"
           aria-describedby={`${id}-hint${error ? ` ${id}-error` : ''}`}
           aria-invalid={error ? true : undefined}
-          className="min-w-0 flex-1 rounded border border-outline-variant bg-surface text-sm text-on-surface-variant file:mr-3 file:border-0 file:border-r file:border-outline-variant file:bg-table-header file:px-3 file:py-2 file:text-sm file:font-medium file:text-on-surface hover:file:bg-stroke disabled:cursor-not-allowed disabled:opacity-50"
+          className="min-w-0 flex-1 rounded-lg border border-outline-variant bg-surface text-sm text-on-surface-variant file:mr-3 file:border-0 file:border-r file:border-outline-variant file:bg-table-header file:px-3 file:py-3 file:text-sm file:font-medium file:text-on-surface hover:file:bg-stroke disabled:cursor-not-allowed disabled:opacity-50"
           disabled={disabled}
           id={id}
           onChange={(event) => onChange(event.target.files?.[0])}
@@ -57,7 +57,7 @@ function FileField({ id, label, hint, required, file, error, disabled, onChange 
           </>
         )}
       </div>
-      <p className="text-xs text-on-surface-variant" id={`${id}-hint`}>
+      <p className="mt-3 text-xs leading-5 text-on-surface-variant" id={`${id}-hint`}>
         {hint}
       </p>
       {error && (
@@ -102,14 +102,14 @@ export function UploadCaseForm({
   return (
     <form
       aria-label="Upload case"
-      className="space-y-5 rounded-md border border-stroke bg-surface p-5 shadow-sm"
+      className="glass-panel space-y-6 rounded-xl border border-stroke bg-surface p-6"
       onSubmit={handleSubmit}
     >
       <div className="border-b border-stroke pb-4">
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-secondary">
+        <p className="text-xs font-semibold normal-case tracking-normal text-secondary">
           ISLES 2022 case
         </p>
-        <h2 className="mt-1 text-xl font-semibold tracking-tight text-on-surface">
+        <h2 className="mt-1 text-xl font-semibold tracking-normal text-on-surface">
           Choose the NIfTI files
         </h2>
         <p className="mt-1 text-sm text-on-surface-variant">
@@ -118,31 +118,37 @@ export function UploadCaseForm({
         </p>
       </div>
 
-      <FileField
-        disabled={isSubmitting}
-        error={dwiError}
-        file={dwi}
-        hint="The skull-stripped DWI volume, e.g. sub-strokecaseXXXX_ses-0001_dwi.nii.gz"
-        id="upload-dwi"
-        label="DWI volume"
-        onChange={(file) => {
-          setDwi(file)
-          onFilesChange?.()
-        }}
-        required
-      />
-      <FileField
-        disabled={isSubmitting}
-        error={maskError}
-        file={mask}
-        hint="The expert lesion mask of the same case, e.g. sub-strokecaseXXXX_ses-0001_msk.nii.gz. Without it, ground truth and Dice are not shown."
-        id="upload-mask"
-        label="Expert lesion mask"
-        onChange={(file) => {
-          setMask(file)
-          onFilesChange?.()
-        }}
-      />
+      <div className="grid gap-6 lg:grid-cols-2 lg:gap-0">
+        <div className="lg:pr-6">
+          <FileField
+            disabled={isSubmitting}
+            error={dwiError}
+            file={dwi}
+            hint="The skull-stripped DWI volume, e.g. sub-strokecaseXXXX_ses-0001_dwi.nii.gz"
+            id="upload-dwi"
+            label="DWI volume"
+            onChange={(file) => {
+              setDwi(file)
+              onFilesChange?.()
+            }}
+            required
+          />
+        </div>
+        <div className="border-t border-stroke pt-6 lg:border-l lg:border-t-0 lg:py-0 lg:pl-6">
+          <FileField
+            disabled={isSubmitting}
+            error={maskError}
+            file={mask}
+            hint="The expert lesion mask of the same case, e.g. sub-strokecaseXXXX_ses-0001_msk.nii.gz. Without it, ground truth and Dice are not shown."
+            id="upload-mask"
+            label="Expert lesion mask"
+            onChange={(file) => {
+              setMask(file)
+              onFilesChange?.()
+            }}
+          />
+        </div>
+      </div>
 
       {submitError && (
         <p
@@ -155,7 +161,7 @@ export function UploadCaseForm({
 
       <div className="flex flex-wrap items-center gap-3 border-t border-stroke pt-4">
         <button
-          className="inline-flex h-10 items-center justify-center rounded bg-secondary px-4 text-sm font-semibold text-on-secondary shadow-sm transition hover:bg-secondary-container active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex h-10 items-center justify-center rounded-lg bg-secondary px-5 text-sm font-medium text-on-secondary transition-colors hover:bg-medical-blue disabled:cursor-not-allowed disabled:opacity-50"
           disabled={!canSubmit}
           type="submit"
         >

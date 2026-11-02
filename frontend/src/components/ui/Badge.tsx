@@ -8,10 +8,10 @@ type BadgeProps = HTMLAttributes<HTMLSpanElement> & {
 }
 
 const variantClasses: Record<BadgeVariant, string> = {
-  neutral: 'bg-table-header text-on-surface-variant',
-  success: 'bg-teal text-on-primary',
-  error: 'bg-error text-on-error',
-  info: 'bg-medical-blue text-on-primary',
+  neutral: 'text-on-surface-variant',
+  success: 'text-teal',
+  error: 'text-error',
+  info: 'text-on-surface',
 }
 
 export function Badge({
@@ -22,7 +22,7 @@ export function Badge({
 }: BadgeProps) {
   return (
     <span
-      className={`inline-flex items-center rounded px-2 py-1 text-xs font-medium ${variantClasses[variant]} ${className}`}
+      className={`inline-flex items-center text-xs font-semibold ${variantClasses[variant]} ${className}`}
       {...props}
     >
       {children}

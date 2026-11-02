@@ -114,7 +114,7 @@ describe('Dashboard', () => {
     )
 
     expect(
-      screen.getByRole('heading', { name: 'Ischemic Stroke Lesion Classification' }),
+      screen.getByRole('heading', { name: 'Ischemic stroke lesion classification' }),
     ).toBeInTheDocument()
 
     expect(screen.getByText('250')).toBeInTheDocument()
@@ -123,9 +123,11 @@ describe('Dashboard', () => {
     expect(screen.getByText('1,020')).toBeInTheDocument()
     expect(screen.getByText('83.0%')).toBeInTheDocument()
     expect(screen.getByText('0.909')).toBeInTheDocument()
+    expect(screen.getByRole('progressbar', { name: 'Accuracy' })).toHaveAttribute('aria-valuenow', '83')
+    expect(screen.getByRole('progressbar', { name: 'ROC AUC' })).toHaveAttribute('aria-valuenow', '90.9')
 
-    expect(screen.getByText('Sample Test-Set Predictions')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'View All →' })).toHaveAttribute(
+    expect(screen.getByText('Sample test predictions')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'View all predictions →' })).toHaveAttribute(
       'href',
       '/predictions',
     )
@@ -138,7 +140,7 @@ describe('Dashboard', () => {
     expect(screen.queryByText('sub-strokecase0012')).not.toBeInTheDocument()
     expect(screen.queryByText('S-007')).not.toBeInTheDocument()
 
-    expect(screen.getByText('Inference Pipeline Architecture')).toBeInTheDocument()
+    expect(screen.getByText('Inference pipeline')).toBeInTheDocument()
     expect(screen.getByText('AG-2D CNN')).toBeInTheDocument()
     expect(screen.getByText('Grad-CAM')).toBeInTheDocument()
   })

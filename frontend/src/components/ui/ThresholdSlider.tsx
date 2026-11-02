@@ -61,16 +61,17 @@ export function ThresholdSlider({
         className="w-full accent-medical-blue"
       />
 
-      <div className="inline-flex rounded border border-stroke bg-table-header p-1">
+      <div className="grid grid-cols-2 rounded border border-stroke bg-table-header p-1">
         {modes.map(({ mode: optionMode, label: optionLabel }) => (
           <button
             key={optionMode}
             type="button"
+            aria-pressed={mode === optionMode}
             onClick={() => onModeChange(optionMode)}
-            className={`rounded px-3 py-2 text-sm font-medium ${
+            className={`threshold-mode-button rounded px-3 py-2 text-center text-sm font-medium ${
               mode === optionMode
-                ? 'bg-surface text-on-surface shadow-sm'
-                : 'text-on-surface-variant'
+                ? 'threshold-mode-active bg-surface text-on-surface shadow-sm'
+                : 'threshold-mode-inactive text-on-surface-variant'
             }`}
           >
             {optionLabel}

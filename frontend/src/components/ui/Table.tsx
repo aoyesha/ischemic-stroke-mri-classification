@@ -13,7 +13,7 @@ export function Table({
   ...props
 }: TableProps) {
   return (
-    <div className="overflow-x-auto rounded border border-stroke bg-surface">
+    <div className="overflow-x-auto rounded-lg border border-stroke bg-surface">
       <table
         className={`w-full border-collapse text-sm ${className}`}
         {...props}
@@ -73,7 +73,7 @@ export function TableHead({
 }: ThHTMLAttributes<HTMLTableCellElement>) {
   return (
     <th
-      className={`px-3 py-2 font-medium text-on-surface ${className}`}
+      className={`px-4 py-3 font-medium text-on-surface-variant ${className}`}
       {...props}
     >
       {children}
@@ -88,7 +88,7 @@ export function TableCell({
 }: TdHTMLAttributes<HTMLTableCellElement>) {
   return (
     <td
-      className={`px-3 py-2 text-on-surface-variant ${className}`}
+      className={`px-4 py-3 text-on-surface-variant ${className}`}
       {...props}
     >
       {children}

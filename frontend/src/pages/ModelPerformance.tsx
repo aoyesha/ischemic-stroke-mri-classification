@@ -20,6 +20,7 @@ import {
 } from '../components/ui/Table'
 import { useMetrics } from '../hooks'
 import type { RocPoint } from '../lib/api'
+import { alignRocCurves } from '../lib/roc'
 
 function formatPercent(value: number) {
   return `${(value * 100).toFixed(1)}%`
@@ -36,9 +37,11 @@ type RocCurveProps = {
 
 function RocTooltip({
   active,
+  label,
   payload,
 }: {
   active?: boolean
+  label?: number
   payload?: { name?: string; value?: number }[]
 }) {
   if (!active || !payload || payload.length === 0) {
@@ -46,7 +49,8 @@ function RocTooltip({
   }
 
   return (
-    <div className="rounded border border-stroke bg-surface p-stack-sm text-xs shadow-sm">
+    <div className="chart-glass-tooltip p-stack-sm text-xs">
+      {typeof label === 'number' && <p className="mb-1 font-medium text-on-surface">FPR {label.toFixed(3)}</p>}
       {payload.map((entry) => (
         <p key={entry.name} className="text-on-surface-variant">
           {entry.name}: TPR {entry.value?.toFixed(3)}
@@ -59,6 +63,7 @@ function RocTooltip({
 function RocCurve({ baseline, attention }: RocCurveProps) {
   const hasBaseline = Boolean(baseline && baseline.length > 0)
   const hasAttention = Boolean(attention && attention.length > 0)
+  const alignedPoints = alignRocCurves(baseline, attention)
 
   if (!hasBaseline && !hasAttention) {
     return (
@@ -78,9 +83,9 @@ function RocCurve({ baseline, attention }: RocCurveProps) {
 
   return (
     <div>
-      <div className="h-64 w-full" role="img" aria-label="ROC curve comparing baseline and attention models">
+      <div className="chart-animate h-80 w-full" role="img" aria-label="ROC curve comparing baseline and attention models">
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart margin={{ top: 8, right: 16, bottom: 8, left: 0 }}>
+          <LineChart data={alignedPoints} margin={{ top: 8, right: 16, bottom: 8, left: 0 }}>
             <CartesianGrid
               strokeDasharray="3 3"
               stroke="var(--color-outline-variant)"
@@ -104,7 +109,6 @@ function RocCurve({ baseline, attention }: RocCurveProps) {
 
             <YAxis
               type="number"
-              dataKey="tpr"
               domain={[0, 1]}
               tickFormatter={(value: number) => value.toFixed(1)}
               stroke="var(--color-outline)"
@@ -132,10 +136,9 @@ function RocCurve({ baseline, attention }: RocCurveProps) {
             {hasBaseline && (
               <Line
                 name="Baseline CNN"
-                data={baseline}
-                dataKey="tpr"
-                stroke="var(--color-outline)"
-                strokeWidth={2}
+                dataKey="baseline"
+                stroke="var(--color-chart-blue)"
+                strokeWidth={2.25}
                 dot={false}
                 isAnimationActive={false}
               />
@@ -144,10 +147,9 @@ function RocCurve({ baseline, attention }: RocCurveProps) {
             {hasAttention && (
               <Line
                 name="Attention-Gated CNN"
-                data={attention}
-                dataKey="tpr"
-                stroke="var(--color-medical-blue)"
-                strokeWidth={2}
+                dataKey="attention"
+                stroke="var(--color-chart-orange)"
+                strokeWidth={2.25}
                 dot={false}
                 isAnimationActive={false}
               />
@@ -158,14 +160,16 @@ function RocCurve({ baseline, attention }: RocCurveProps) {
 
       <div className="mt-stack-md flex flex-wrap gap-stack-md text-sm">
         {hasBaseline && (
-          <span className="text-on-surface-variant">
-            ● Baseline CNN
+          <span className="inline-flex items-center gap-2 text-on-surface-variant">
+            <span className="h-0.5 w-5 rounded-full bg-chart-blue" />
+            Baseline CNN
           </span>
         )}
 
         {hasAttention && (
-          <span className="font-medium text-medical-blue">
-            ● Attention-Gated CNN
+          <span className="inline-flex items-center gap-2 font-medium text-on-surface">
+            <span className="h-0.5 w-5 rounded-full bg-chart-orange" />
+            Attention-Gated CNN
           </span>
         )}
       </div>
@@ -264,8 +268,8 @@ export function ModelPerformance() {
   const aucDelta = attention.roc_auc - baseline.roc_auc
 
   return (
-    <div className="space-y-stack-lg p-container-padding">
-      <div>
+    <div className="space-y-8">
+      <div className="border-b border-stroke pb-6">
         <p className="text-sm font-medium text-medical-blue">
           Model Evaluation
         </p>
@@ -341,7 +345,7 @@ export function ModelPerformance() {
           </Table>
         </Card>
 
-        <Card className="p-container-padding">
+        <section className="p-container-padding">
           <p className="text-lg font-semibold text-on-surface">
             Primary Endpoint
           </p>
@@ -350,32 +354,35 @@ export function ModelPerformance() {
             Area Under the ROC Curve
           </p>
 
-          <div className="mt-stack-lg flex items-end gap-stack-md">
-            <span className="text-5xl font-semibold text-medical-blue">
-              {formatScore(attention.roc_auc)}
-            </span>
+          <div className="glass-panel mt-stack-lg rounded-xl border border-stroke p-5 shadow-sm">
+            <div className="flex items-end gap-stack-md">
+              <span className="text-5xl font-semibold text-medical-blue">
+                {formatScore(attention.roc_auc)}
+              </span>
 
-            <span className="pb-stack-sm text-lg text-on-surface-variant line-through">
-              {formatScore(baseline.roc_auc)}
-            </span>
-          </div>
+              <span className="pb-stack-sm text-lg text-on-surface-variant line-through">
+                {formatScore(baseline.roc_auc)}
+              </span>
+            </div>
 
-          <div className="mt-stack-md">
-            <Badge
-              variant={
-                aucDelta > 0
-                  ? 'success'
+            <div className="mt-stack-md">
+              <Badge
+                className={aucDelta > 0 ? 'performance-improvement' : undefined}
+                variant={
+                  aucDelta > 0
+                    ? 'success'
+                    : aucDelta < 0
+                      ? 'error'
+                      : 'neutral'
+                }
+              >
+                {aucDelta > 0
+                  ? `+${aucDelta.toFixed(3)} improvement`
                   : aucDelta < 0
-                    ? 'error'
-                    : 'neutral'
-              }
-            >
-              {aucDelta > 0
-                ? `+${aucDelta.toFixed(3)} improvement`
-                : aucDelta < 0
-                  ? `${aucDelta.toFixed(3)} decrease`
-                  : 'No change'}
-            </Badge>
+                    ? `${aucDelta.toFixed(3)} decrease`
+                    : 'No change'}
+              </Badge>
+            </div>
           </div>
 
           <p className="mt-stack-lg text-sm leading-relaxed text-on-surface-variant">
@@ -383,10 +390,10 @@ export function ModelPerformance() {
             lesion-present from lesion-absent DWI slices across decision
             thresholds.
           </p>
-        </Card>
+        </section>
       </div>
 
-      <div className="grid gap-stack-md xl:grid-cols-2">
+      <div className="grid gap-stack-md xl:grid-cols-[minmax(0,1.45fr)_minmax(320px,1fr)]">
         <Card className="p-container-padding">
           <h2 className="text-lg font-semibold text-on-surface">
             ROC Curve
@@ -413,39 +420,39 @@ export function ModelPerformance() {
             Attention-Gated CNN at the default threshold.
           </p>
 
-          <div className="mt-stack-lg grid grid-cols-2 gap-stack-sm">
-            <div className="rounded bg-medical-blue p-container-padding text-on-primary">
-              <p className="text-sm">True Positive</p>
+          <div className="mt-stack-lg grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-stroke bg-stroke">
+            <div className="bg-surface p-container-padding">
+              <p className="text-sm text-on-surface-variant">True Positive</p>
 
-              <p className="mt-stack-sm text-3xl font-semibold">
+              <p className="mt-stack-sm font-mono text-3xl font-medium tabular-nums text-on-surface">
                 {attention.tp}
               </p>
             </div>
 
-            <div className="rounded bg-table-header p-container-padding">
+            <div className="bg-surface p-container-padding">
               <p className="text-sm text-on-surface-variant">
                 False Positive
               </p>
 
-              <p className="mt-stack-sm text-3xl font-semibold text-on-surface">
+              <p className="mt-stack-sm font-mono text-3xl font-medium tabular-nums text-on-surface">
                 {attention.fp}
               </p>
             </div>
 
-            <div className="rounded bg-table-header p-container-padding">
+            <div className="bg-surface p-container-padding">
               <p className="text-sm text-on-surface-variant">
                 False Negative
               </p>
 
-              <p className="mt-stack-sm text-3xl font-semibold text-on-surface">
+              <p className="mt-stack-sm font-mono text-3xl font-medium tabular-nums text-on-surface">
                 {attention.fn}
               </p>
             </div>
 
-            <div className="rounded bg-navy p-container-padding text-on-primary">
-              <p className="text-sm">True Negative</p>
+            <div className="bg-surface p-container-padding">
+              <p className="text-sm text-on-surface-variant">True Negative</p>
 
-              <p className="mt-stack-sm text-3xl font-semibold">
+              <p className="mt-stack-sm font-mono text-3xl font-medium tabular-nums text-on-surface">
                 {attention.tn}
               </p>
             </div>

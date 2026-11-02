@@ -11,7 +11,7 @@ export function ImagePanel({
 }) {
   return (
     <section className="min-w-0">
-      <h2 className="mb-3 text-base font-semibold tracking-tight text-on-surface">{title}</h2>
+      <h2 className="mb-3 text-base font-semibold tracking-normal text-on-surface">{title}</h2>
       <div className="aspect-square overflow-hidden rounded border border-outline-variant bg-[#0b1220]">
         {image ? (
           <img

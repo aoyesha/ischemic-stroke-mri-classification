@@ -14,14 +14,14 @@ export function StatTile({
 }: StatTileProps) {
   return (
     <Card
-      className={`p-container-padding ${className}`}
+      className={`p-5 ${className}`}
       {...props}
     >
-      <div className="text-4xl font-semibold text-on-surface">
+      <div className="font-mono text-3xl font-medium tabular-nums text-on-surface">
         {value}
       </div>
 
-      <div className="mt-stack-sm text-sm text-on-surface-variant">
+      <div className="mt-2 text-sm text-on-surface-variant">
         {label}
       </div>
     </Card>

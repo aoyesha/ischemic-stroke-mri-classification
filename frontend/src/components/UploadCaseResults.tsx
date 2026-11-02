@@ -37,7 +37,7 @@ function ProbabilityBar({ probability, predicted }: { probability: number; predi
       </span>
       <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-stroke">
         <div
-          className={`h-full rounded-full ${predicted === 1 ? 'bg-error' : 'bg-medical-blue'}`}
+          className={`h-full rounded-full ${predicted === 1 ? 'bg-error' : 'bg-on-surface-variant'}`}
           style={{ width: `${Math.max(3, probability * 100)}%` }}
         />
       </div>
@@ -154,7 +154,7 @@ export function UploadCaseResults({ result, onExpired, onDelete, onUploadAnother
         )}
       </div>
 
-      <section className="grid gap-6 rounded-md border border-stroke bg-surface p-5 shadow-sm lg:grid-cols-2">
+      <section className="glass-panel grid gap-6 rounded-md border border-stroke bg-surface p-5 shadow-sm lg:grid-cols-2">
         <div className="space-y-3">
           <p className="text-sm font-medium text-on-surface">Classifier</p>
           <div
@@ -200,14 +200,14 @@ export function UploadCaseResults({ result, onExpired, onDelete, onUploadAnother
       {selectedSlice && (
         <section
           aria-label="Selected slice"
-          className="rounded-md border border-stroke bg-surface p-5 shadow-sm"
+          className="glass-panel rounded-md border border-stroke bg-surface p-5 shadow-sm"
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="font-mono text-xs font-medium uppercase tracking-[0.16em] text-on-surface-variant">
+              <p className="font-mono text-xs font-medium normal-case tracking-normal text-on-surface-variant">
                 Slice {selectedSlice.slice_index} · {MODEL_LABELS[model]}
               </p>
-              <h2 className="mt-1 text-xl font-semibold tracking-tight text-on-surface">
+              <h2 className="mt-1 text-xl font-semibold tracking-normal text-on-surface">
                 Selected slice
               </h2>
             </div>
@@ -231,7 +231,7 @@ export function UploadCaseResults({ result, onExpired, onDelete, onUploadAnother
       )}
 
       <section aria-label="Usable slices" className="space-y-3">
-        <h2 className="text-lg font-semibold tracking-tight text-on-surface">Usable slices</h2>
+        <h2 className="text-lg font-semibold tracking-normal text-on-surface">Usable slices</h2>
         <div className="max-h-[28rem] overflow-auto rounded border border-stroke bg-surface">
           <table className="w-full border-collapse text-sm">
             <TableHeader className="z-10">

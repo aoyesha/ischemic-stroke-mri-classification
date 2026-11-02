@@ -19,7 +19,7 @@ export function UiPreview() {
   const [mode, setMode] = useState<ThresholdMode>('default')
 
   return (
-    <div className="mx-auto max-w-6xl space-y-stack-lg p-container-padding">
+    <div className="mx-auto max-w-6xl space-y-stack-lg">
       <div>
         <p className="text-sm font-medium text-medical-blue">
           IschemicAI Design System
@@ -36,7 +36,7 @@ export function UiPreview() {
         <Card className="overflow-hidden">
           <div className="bg-navy p-container-padding text-on-primary">
             <p className="text-sm font-medium">Primary</p>
-            <p className="mt-stack-sm font-mono text-xs">#0F172A</p>
+            <p className="mt-stack-sm font-mono text-xs">#111B20</p>
           </div>
           <div className="flex h-12">
             <div className="flex-1 bg-navy" />
@@ -49,9 +49,9 @@ export function UiPreview() {
         </Card>
 
         <Card className="overflow-hidden">
-          <div className="bg-medical-blue p-container-padding text-on-primary">
-            <p className="text-sm font-medium">Secondary</p>
-            <p className="mt-stack-sm font-mono text-xs">#3B82F6</p>
+          <div className="bg-medical-blue p-container-padding text-on-secondary">
+            <p className="text-sm font-medium">Accent</p>
+            <p className="mt-stack-sm font-mono text-xs">#29292D / #E7E7E9</p>
           </div>
           <div className="flex h-12">
             <div className="flex-1 bg-secondary" />
@@ -64,7 +64,7 @@ export function UiPreview() {
         <Card className="overflow-hidden">
           <div className="bg-teal p-container-padding text-on-surface">
             <p className="text-sm font-medium">Tertiary</p>
-            <p className="mt-stack-sm font-mono text-xs">#14B8A6</p>
+            <p className="mt-stack-sm font-mono text-xs">#626268</p>
           </div>
           <div className="flex h-12">
             <div className="flex-1 bg-tertiary-container" />
@@ -78,7 +78,7 @@ export function UiPreview() {
           <div className="bg-surface p-container-padding">
             <p className="text-sm font-medium text-on-surface">Neutral</p>
             <p className="mt-stack-sm font-mono text-xs text-on-surface-variant">
-              #F8FAFC
+              #F5F5F7 / #141414
             </p>
           </div>
           <div className="flex h-12">

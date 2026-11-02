@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useGradCam } from '../hooks/useGradCam'
 import { useBestSlice } from '../hooks/useBestSlice'
 import { useSubjects } from '../hooks/useSubjects'
@@ -7,11 +8,13 @@ import { usePreferredModel } from '../hooks/usePreferredModel'
 import type { ModelName, SliceSummary, Subject } from '../lib/api'
 import { ImagePanel } from '../components/gradcam/ImagePanel'
 import { StatCard } from '../components/gradcam/StatCard'
+import { BlurredDropdown } from '../components/ui/BlurredDropdown'
 import { downloadRenderedResult } from '../lib/downloadRenderedResult'
 import { MODEL_ARCHITECTURE, splitTargetLayer } from '../lib/gradcamPresentation'
 
 const EMPTY_SUBJECTS: Subject[] = []
 const EMPTY_SLICES: SliceSummary[] = []
+type BestSliceNotice = { kind: 'loading' | 'success' | 'already' | 'error'; message: string; sequence: number }
 
 function DownloadIcon() {
   return (
@@ -52,6 +55,7 @@ export function GradCam() {
   const [selectedSliceIndex, setSelectedSliceIndex] = useState<number>()
   const [model, setModel] = usePreferredModel()
   const [isDownloading, setIsDownloading] = useState(false)
+  const [bestSliceNotice, setBestSliceNotice] = useState<BestSliceNotice>()
   const subjectsQuery = useSubjects()
   const subjects = subjectsQuery.data ?? EMPTY_SUBJECTS
   const slicesQuery = useSubjectSlices(selectedSubjectId)
@@ -66,10 +70,34 @@ export function GradCam() {
     bestSlice.subject_id === selectedSubjectId &&
     bestSlice.slice_index === selectedSliceIndex
 
+  function showBestSliceNotice(kind: BestSliceNotice['kind'], message: string) {
+    setBestSliceNotice((current) => ({ kind, message, sequence: (current?.sequence ?? 0) + 1 }))
+  }
+
+  useEffect(() => {
+    if (!bestSliceNotice || bestSliceNotice.kind === 'loading') return
+    const timeout = window.setTimeout(() => setBestSliceNotice(undefined), 2700)
+    return () => window.clearTimeout(timeout)
+  }, [bestSliceNotice])
+
   async function handleFindBestSlice() {
     if (!selectedSubjectId) return
-    const { data } = await bestSliceQuery.refetch()
-    if (data) setSelectedSliceIndex(data.slice_index)
+    if (isBestSliceSelected) {
+      showBestSliceNotice('already', 'Already viewing the best slice for this case.')
+      return
+    }
+    showBestSliceNotice('loading', 'Finding the best slice for this case…')
+    try {
+      const { data } = await bestSliceQuery.refetch()
+      if (data) {
+        setSelectedSliceIndex(data.slice_index)
+        showBestSliceNotice('success', `Best slice selected: Slice ${data.slice_index}.`)
+      } else {
+        showBestSliceNotice('error', 'Could not find the best slice. Please try again.')
+      }
+    } catch {
+      showBestSliceNotice('error', 'Could not find the best slice. Please try again.')
+    }
   }
 
   async function handleDownload() {
@@ -121,13 +149,13 @@ export function GradCam() {
   return (
     <div className="mx-auto max-w-[1440px] space-y-6 pb-4">
       <header className="border-b border-stroke pb-5">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <div className="flex flex-col gap-6">
           <div>
-            <p className="font-mono text-xs font-medium uppercase tracking-[0.16em] text-on-surface-variant">
+            <p className="font-mono text-xs font-medium normal-case tracking-normal text-on-surface-variant">
               {selectedSubjectId ? `Case ${selectedSubjectId}` : 'Interpretability review'}
               {selectedSliceIndex !== undefined && ` · Slice ${selectedSliceIndex}`}
             </p>
-            <h1 className="mt-2 text-3xl font-semibold tracking-tight text-on-surface">
+            <h1 className="mt-2 text-3xl font-semibold tracking-normal text-on-surface">
               Grad-CAM Visualization
             </h1>
             <p className="mt-2 max-w-3xl text-sm leading-6 text-on-surface-variant">
@@ -135,56 +163,40 @@ export function GradCam() {
               outline.
             </p>
           </div>
-          <div className="grid gap-3 sm:grid-cols-4">
-            <label className="grid gap-1.5 text-xs font-semibold text-on-surface">
-              Case
-              <select
-                aria-label="Grad-CAM case"
-                className="h-10 min-w-48 rounded border border-outline-variant bg-surface px-3 font-mono text-sm font-normal outline-none transition focus:border-secondary focus:ring-2 focus:ring-secondary/15"
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(280px,1.5fr)_minmax(150px,.7fr)_minmax(180px,.8fr)_minmax(150px,.7fr)]">
+            <div className="grid min-w-0 gap-1.5 text-xs font-semibold text-on-surface">
+              <span>Case</span>
+              <BlurredDropdown
+                ariaLabel="Grad-CAM case"
                 disabled={subjectsQuery.isLoading || subjectsQuery.isError}
-                onChange={(event) => setSelectedSubjectId(event.target.value)}
+                menuLabel="Available cases"
+                onChange={setSelectedSubjectId}
+                options={subjects.map((subject) => ({ value: subject.subject_id, label: subject.subject_id, detail: subject.split }))}
+                placeholder="Select a case"
+                searchable
                 value={selectedSubjectId ?? ''}
-              >
-                <option value="" disabled>
-                  Select a case
-                </option>
-                {subjects.map((subject) => (
-                  <option key={subject.subject_id} value={subject.subject_id}>
-                    {subject.subject_id} · {subject.split}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="grid gap-1.5 text-xs font-semibold text-on-surface">
-              Slice
-              <select
-                aria-label="Grad-CAM slice"
-                className="h-10 rounded border border-outline-variant bg-surface px-3 font-mono text-sm font-normal outline-none transition focus:border-secondary focus:ring-2 focus:ring-secondary/15"
+              />
+            </div>
+            <div className="grid min-w-0 gap-1.5 text-xs font-semibold text-on-surface">
+              <span>Slice</span>
+              <BlurredDropdown
+                ariaLabel="Grad-CAM slice"
                 disabled={slicesQuery.isLoading || slicesQuery.isError || slices.length === 0}
-                onChange={(event) => setSelectedSliceIndex(Number(event.target.value))}
-                value={selectedSliceIndex ?? ''}
-              >
-                <option value="" disabled>
-                  Select a slice
-                </option>
-                {slices.map((slice) => (
-                  <option key={slice.slice_index} value={slice.slice_index}>
-                    Slice {slice.slice_index}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="grid gap-1.5 text-xs font-semibold text-on-surface">
-              Model
-              <select
-                className="h-10 rounded border border-outline-variant bg-surface px-3 text-sm font-normal outline-none transition focus:border-secondary focus:ring-2 focus:ring-secondary/15"
-                onChange={(event) => setModel(event.target.value as ModelName)}
+                onChange={(value) => setSelectedSliceIndex(Number(value))}
+                options={slices.map((slice) => ({ value: String(slice.slice_index), label: `Slice ${slice.slice_index}` }))}
+                placeholder="Select a slice"
+                value={selectedSliceIndex === undefined ? '' : String(selectedSliceIndex)}
+              />
+            </div>
+            <div className="grid min-w-0 gap-1.5 text-xs font-semibold text-on-surface">
+              <span>Model</span>
+              <BlurredDropdown
+                ariaLabel="Model"
+                onChange={(value) => setModel(value as ModelName)}
+                options={[{ value: 'attention', label: 'Attention CNN' }, { value: 'baseline', label: 'Baseline CNN' }]}
                 value={model}
-              >
-                <option value="attention">Attention CNN</option>
-                <option value="baseline">Baseline CNN</option>
-              </select>
-            </label>
+              />
+            </div>
             <div className="grid gap-1.5 text-xs font-semibold text-on-surface">
               <span>Presentation</span>
               <button
@@ -230,7 +242,7 @@ export function GradCam() {
         </section>
       ) : (
         <>
-          <section className="grid gap-4 lg:grid-cols-[1.15fr_1fr_0.9fr]">
+          <section className="grid gap-px overflow-hidden rounded-xl border border-stroke bg-stroke sm:grid-cols-3">
             <StatCard
               detail={
                 result?.probability === undefined
@@ -258,10 +270,10 @@ export function GradCam() {
               value={result ? result.dice_score.toFixed(3) : '—'}
             />
           </section>
-          <section className="rounded-md border border-stroke bg-surface p-5 shadow-sm">
+          <section className="glass-panel rounded-md border border-stroke bg-surface p-5 shadow-sm">
             <div className="mb-5 flex flex-col gap-1 border-b border-stroke pb-4 sm:flex-row sm:items-end sm:justify-between">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-secondary">
+                <p className="text-xs font-semibold normal-case tracking-normal text-secondary">
                   Visual comparison
                 </p>
                 <p className="mt-1 text-sm text-on-surface-variant">
@@ -308,8 +320,8 @@ export function GradCam() {
               </p>
             )}
           </section>
-          <section className="rounded-md border border-stroke bg-surface px-5 py-4 shadow-sm">
-            <p className="border-b border-stroke pb-3 text-xs font-semibold uppercase tracking-[0.16em] text-on-surface-variant">
+          <section className="glass-panel rounded-md border border-stroke bg-surface px-5 py-4 shadow-sm">
+            <p className="border-b border-stroke pb-3 text-xs font-semibold normal-case tracking-normal text-on-surface-variant">
               Analysis parameters
             </p>
             <dl className="mt-4 grid gap-5 text-sm md:grid-cols-3">
@@ -334,6 +346,15 @@ export function GradCam() {
             </dl>
           </section>
         </>
+      )}
+      {bestSliceNotice && createPortal(
+        <div className="pointer-events-none fixed bottom-5 left-4 right-4 z-[80] flex justify-center">
+          <div className="best-slice-toast flex w-full max-w-[420px] items-center justify-center gap-3 border px-4 py-3.5 text-center text-sm font-medium" data-state={bestSliceNotice.kind} key={bestSliceNotice.sequence} role={bestSliceNotice.kind === 'error' ? 'alert' : 'status'}>
+            {bestSliceNotice.kind === 'loading' && <span aria-hidden="true" className="best-slice-spinner" />}
+            <span>{bestSliceNotice.message}</span>
+          </div>
+        </div>,
+        document.body,
       )}
     </div>
   )

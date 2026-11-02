@@ -11,7 +11,7 @@ export function Card({
 }: CardProps) {
   return (
     <div
-      className={`rounded border border-stroke bg-surface shadow-sm ${className}`}
+      className={`glass-panel rounded-2xl border border-stroke shadow-sm ${className}`}
       {...props}
     >
       {children}
