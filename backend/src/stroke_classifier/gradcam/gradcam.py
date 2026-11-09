@@ -39,12 +39,25 @@ class GradCAM:
 
         target_layer.register_forward_hook(self._save_activations)
 
+        # Capture the pre-sigmoid logit. Backpropagating from the sigmoid
+        # output gives exactly zero gradient whenever the probability
+        # saturates to 1.0 (or 0.0) in float32, which yields an empty heatmap.
+        # The sigmoid derivative is a positive scalar, so the normalized
+        # heatmap is identical for unsaturated slices.
+        self._logit: torch.Tensor | None = None
+        classifier = getattr(model, "classifier", None)
+        if classifier is not None:
+            classifier.register_forward_hook(self._save_logit)
+
     def _save_activations(self, module, inputs, output) -> None:
         self.activations = output.detach().clone()
 
         if output.requires_grad:
             output.retain_grad()
         self._hooked_output = output
+
+    def _save_logit(self, module, inputs, output) -> None:
+        self._logit = output
 
     def generate(self, image: torch.Tensor) -> np.ndarray:
         """Run one image through the model and return its Grad-CAM heatmap.
@@ -63,7 +76,7 @@ class GradCAM:
         image = image.to(next(self.model.parameters()).device)
 
         output = self.model(image)
-        score = output[0]
+        score = self._logit[0, 0] if self._logit is not None else output[0]
         score.backward()
 
         gradients = self._hooked_output.grad
